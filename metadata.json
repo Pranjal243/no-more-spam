@@ -1,0 +1,6 @@
+{
+  "name": "InboxReset",
+  "description": "Privacy-first on-device inbox cleanup and account deletion guide companion.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

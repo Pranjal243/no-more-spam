@@ -1,0 +1,44 @@
+# InboxReset — Project Context
+
+## Product Summary
+InboxReset is a privacy-first iOS and Android app (Flutter/Dart) that connects directly from the user's device to their mailbox over read-only IMAP using an app password, scans message headers locally, groups senders into categories, surfaces noise metrics and still-receiving alerts, lets users keep 1–2 favorites and unsubscribe from the rest (RFC 8058 one-click, HTTPS, or mailto), and provides curated step-by-step account-deletion guides for services they leave. Initial provider presets cover Gmail, Yahoo, and iCloud, with a pluggable provider interface for future providers.
+
+## Non-Negotiable Privacy Rules
+1. **100% On-Device:** No backend ever receives or stores email content, headers, addresses, or credentials. Only network calls are to the user's IMAP server, user-chosen unsubscribe URLs, and a static JSON host for guide data (with zero user data in those requests).
+2. **Strictly Read-Only Mailbox Access:** Open folders with `EXAMINE`, fetch with `BODY.PEEK`, never mark mail as read, and never delete, move, append, or send messages.
+3. **Zero External AI APIs:** Never send email data to any AI API. Intelligence is local header heuristics (plus optional device-local AI if supported).
+4. **Headers Only:** Fetch `From`, `Subject`, `Date`, `List-Unsubscribe`, `List-Unsubscribe-Post`, `List-Id`, and `Precedence`. Fetch message bodies only on explicit user request as an unsubscribe-link fallback.
+5. **Minimal Local Persistence:** Credentials live exclusively in hardware-backed secure storage (`flutter_secure_storage`, iOS Keychain / Android Keystore) and are never logged. Persist only sync state (`UIDVALIDITY`, `lastSyncedUid`) and per-sender aggregates—never subjects or bodies.
+6. **Zero Trackers:** No analytics, attribution, crash-reporting SDKs, or ads in the app.
+7. **Finish & Clean-Up Flow:** Guide users to revoke the provider app password, wipe local app data, and delete any account created with this app.
+
+## Architecture
+- **Framework:** Flutter / Dart single codebase targeting iOS (prioritized for polish and TestFlight) and Android.
+- **Core Modules (`lib/`):**
+  - `lib/core/`: Domain models (`MessageHeader`, `ProviderCapabilities`, `ProviderCredentials`, `SyncState`), typed errors, and Material 3 light/dark `AppTheme`.
+  - `lib/providers/`: `EmailProvider` contract, `ProviderPreset` definitions (`imap.gmail.com`, `imap.mail.yahoo.com`, `imap.mail.me.com`, port 993 TLS), `ProviderRegistry`, and extensible stubs.
+  - `lib/analysis/`: Isolate-ready local classification contracts (`SenderCategory`, `HeaderAnalyzer`) operating strictly on `MessageHeader`.
+  - `lib/onboarding/`: Guided one-time app-password onboarding descriptors.
+  - `lib/data/`: Repository contracts (`SyncStateRepository`, `CredentialStore`).
+  - `lib/ui/`: Accessible Material 3 UI shell (`Connect`, `Review`, `Finish` tabs) with ARB localization (`lib/l10n/`).
+- **Planned Packages (deferred to later steps):** `enough_mail` for IMAP/MIME parsing, `flutter_secure_storage` for credentials, and StoreKit / Google Play Billing IAPs.
+
+---
+
+## Decisions Log
+
+### Pre-Build Strategic & Product Decisions (Change Request)
+- **D-001 (Differentiation):** Differentiate on multi-provider support (Gmail, Yahoo, iCloud), curated account-deletion guides, still-receiving alerts, and 100% on-device privacy. Keep deletion guides and still-receiving alerts prominent in the UI.
+- **D-002 (Value Moment & Paywall Trigger):** Step 5 (Review) includes a free post-scan summary screen (subscriptions found, estimated emails/month, noise score, top senders). The paywall appears only when the user tries to exceed free limits.
+- **D-003 (Pricing Shape & Config):** Yearly Pro is the highlighted default, Monthly is secondary, alongside a one-time 7-day Cleanup Pass and Lifetime. Store prices dynamically via store APIs; centralize all limits, pass duration, and paywall triggers in one config file (Step 9).
+- **D-004 (Verified Guides & SEO Site):** Add `verified`, `slug`, and `description` fields to `assets/guides/deletion-guides.json` (Step 7). Generate a separate static website in CI publishing only verified guides with `HowTo` structured markup, `lastVerified`, `Report outdated` link, and store links—zero cookies/trackers (cookieless analytics on site only, never in app).
+- **D-005 (Zero In-App Telemetry):** Never add ads, attribution, or analytics SDKs to the app. Measurement relies on store consoles and the separate static site; keep the CI privacy guard.
+- **D-006 (iOS-First Polish):** Prioritize iOS polish and TestFlight pipeline in Step 10 while ensuring Android works and ships.
+- **D-007 (Launch Readiness — Step 11):** Add Step 11 for a static landing page (website-only third-party waitlist form, "coming soon" pricing teaser taking no payment), privacy policy page, store listing text, screenshots checklist, and short demo video script.
+- **D-008 (Optional Share Card):** Allow an optional, user-initiated native share card in Step 5 displaying only aggregate counts (e.g., "214 subscriptions found") with zero sender names, domains, or email data.
+
+### Step 1 — Project Scaffold & Architecture
+- **S1-001 (L10n Generation Mode):** Configured `l10n.yaml` with `synthetic-package: false` and `nullable-getter: false` (generating `lib/l10n/app_localizations.dart`) for compatibility across Flutter 3.24–3.32+ without relying on the deprecated `flutter_gen` synthetic package.
+- **S1-002 (Privacy-Safe `toString()` Redaction):** `MessageHeader.toString()` redacts `fromAddress` and `subject`, and `ProviderCredentials.toString()` returns `ProviderCredentials(***)` so accidental debug prints cannot leak PII or secrets.
+- **S1-003 (Registry Pattern):** Implemented `ProviderRegistry` with `withDefaults()` pre-registering Gmail, Yahoo, iCloud, and future stubs (`OutlookProviderStub`, `CustomImapProviderStub`, `JmapProviderStub`) so new providers plug in without touching `lib/analysis/` or `lib/ui/`.
+- **S1-004 (Strict Lint & Formatting):** Enabled `strict-casts`, `strict-inference`, `strict-raw-types`, `public_member_api_docs`, and `page_width: 80` in `analysis_options.yaml` plus `.editorconfig`.

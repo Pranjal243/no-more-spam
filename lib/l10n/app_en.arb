@@ -1,0 +1,47 @@
+{
+  "@@locale": "en",
+  "appTitle": "InboxReset",
+  "@appTitle": {
+    "description": "Application title."
+  },
+  "navConnectLabel": "Connect",
+  "@navConnectLabel": {
+    "description": "Bottom navigation label for the Connect tab."
+  },
+  "navReviewLabel": "Review",
+  "@navReviewLabel": {
+    "description": "Bottom navigation label for the Review tab."
+  },
+  "navFinishLabel": "Finish",
+  "@navFinishLabel": {
+    "description": "Bottom navigation label for the Finish tab."
+  },
+  "connectPlaceholderTitle": "Connect a Mailbox",
+  "@connectPlaceholderTitle": {
+    "description": "Heading on the Connect placeholder screen."
+  },
+  "connectPlaceholderBody": "Read-only IMAP setup for Gmail, Yahoo, and iCloud will appear here. All credentials stay in device secure storage.",
+  "@connectPlaceholderBody": {
+    "description": "Body description on the Connect placeholder screen."
+  },
+  "reviewPlaceholderTitle": "Review Senders",
+  "@reviewPlaceholderTitle": {
+    "description": "Heading on the Review placeholder screen."
+  },
+  "reviewPlaceholderBody": "Grouped newsletters, noise score, unsubscribe actions, and account-deletion guides will appear here after scanning.",
+  "@reviewPlaceholderBody": {
+    "description": "Body description on the Review placeholder screen."
+  },
+  "finishPlaceholderTitle": "Finish & Clean Up",
+  "@finishPlaceholderTitle": {
+    "description": "Heading on the Finish placeholder screen."
+  },
+  "finishPlaceholderBody": "Remove your provider app password and wipe local app data when you are done.",
+  "@finishPlaceholderBody": {
+    "description": "Body description on the Finish placeholder screen."
+  },
+  "privacyBadgeLabel": "100% On-Device & Read-Only",
+  "@privacyBadgeLabel": {
+    "description": "Short privacy reassurance banner label."
+  }
+}
