@@ -1,0 +1,158 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify (Format, Analyze, Test, Android APK)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+          flutter-version-file: pubspec.yaml
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Check Dart formatting (excluding generated localisation files)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -d '' dart_files < <(
+            find lib test -type f -name '*.dart' \
+              ! -path 'lib/l10n/app_localizations*.dart' \
+              -print0
+          )
+          if [ ${#dart_files[@]} -gt 0 ]; then
+            dart format --output=none --set-exit-if-changed "${dart_files[@]}"
+          fi
+
+      - name: Analyze Dart and Flutter code
+        run: flutter analyze
+
+      - name: Run unit and widget tests with coverage
+        run: flutter test --coverage
+
+      - name: Upload test coverage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-lcov
+          path: coverage/lcov.info
+          if-no-files-found: error
+
+      - name: Build Android debug APK
+        run: flutter build apk --debug
+
+  privacy-guard:
+    name: Privacy Guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check pubspec files for forbidden analytics, ads, crash, or AI SDKs
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk_pattern='(^|[^a-zA-Z0-9_])(firebase_analytics|google_mobile_ads|sentry(_[a-z0-9_]+)?|(firebase_)?crashlytics|google_generative_ai|firebase_ai|mixpanel(_[a-z0-9_]+)?|amplitude(_[a-z0-9_]+)?|posthog(_[a-z0-9_]+)?|appsflyer(_[a-z0-9_]+)?|adjust(_[a-z0-9_]+)?)([^a-zA-Z0-9_]|$)'
+          targets=(pubspec.yaml)
+          if [ -f pubspec.lock ]; then
+            targets+=(pubspec.lock)
+          fi
+          if grep -niE "$sdk_pattern" "${targets[@]}"; then
+            echo "::error::BROKEN PRIVACY RULE (Rule 3 & Rule 6 - Zero Trackers/Ads/Crash/AI SDKs): Forbidden SDK found in pubspec.yaml or pubspec.lock."
+            exit 1
+          fi
+
+      - name: Check repository for forbidden Gemini API keys or endpoints
+        shell: bash
+        run: |
+          set -euo pipefail
+          forbidden_pattern="GEMINI_""API_KEY|generativelanguage""\.googleapis\.com"
+          if grep -rnE --exclude-dir=.git --exclude-dir=build --exclude-dir=node_modules "$forbidden_pattern" .; then
+            echo "::error::BROKEN PRIVACY RULE (Rule 3 - Zero External AI APIs): Forbidden Gemini API key or endpoint string found in repository."
+            exit 1
+          fi
+
+      - name: Check AndroidManifest disables cloud backup (allowBackup=false)
+        shell: bash
+        run: |
+          set -euo pipefail
+          manifest="android/app/src/main/AndroidManifest.xml"
+          if [ ! -f "$manifest" ]; then
+            echo "::error::BROKEN PRIVACY RULE (Rule 5 - Minimal Local Persistence): Missing $manifest."
+            exit 1
+          fi
+          if ! grep -qE 'android:allowBackup="false"' "$manifest" || grep -qE 'android:allowBackup="true"' "$manifest"; then
+            echo "::error::BROKEN PRIVACY RULE (Rule 5 - Minimal Local Persistence): $manifest must explicitly set android:allowBackup=\"false\"."
+            exit 1
+          fi
+
+      - name: Check AndroidManifest forbids cleartext HTTP traffic
+        shell: bash
+        run: |
+          set -euo pipefail
+          manifest="android/app/src/main/AndroidManifest.xml"
+          if grep -rnE 'android:usesCleartextTraffic\s*=\s*"true"' android/; then
+            echo "::error::BROKEN PRIVACY RULE (Rule 1 - Encrypted On-Device Transport): Android manifest must not set usesCleartextTraffic=\"true\"."
+            exit 1
+          fi
+
+  secrets-scan:
+    name: Secrets Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout full git history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Gitleaks secrets scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  ios-build:
+    name: iOS Build (No Codesign)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+          flutter-version-file: pubspec.yaml
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build iOS app without code signing
+        run: flutter build ios --no-codesign

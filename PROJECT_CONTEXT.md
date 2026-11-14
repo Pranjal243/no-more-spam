@@ -23,6 +23,47 @@ InboxReset is a privacy-first iOS and Android app (Flutter/Dart) that connects d
   - `lib/ui/`: Accessible Material 3 UI shell (`Connect`, `Review`, `Finish` tabs) with ARB localization (`lib/l10n/`).
 - **Planned Packages (deferred to later steps):** `enough_mail` for IMAP/MIME parsing, `flutter_secure_storage` for credentials, and StoreKit / Google Play Billing IAPs.
 
+## Continuous Integration (GitHub Actions)
+
+CI runs automatically on every `push` (all branches), every `pull_request`, and manual `workflow_dispatch` via `.github/workflows/ci.yml`. Concurrency cancels superseded runs per git ref.
+
+### How to Read CI Results
+- **`verify` (`ubuntu-latest`, 20m timeout):**
+  - Runs `dart format` (excluding generated `lib/l10n/app_localizations*.dart`), `flutter analyze`, `flutter test --coverage`, and `flutter build apk --debug`.
+  - If `format` fails, run the format command locally without `--output=none --set-exit-if-changed` to fix spacing.
+  - Downloads `coverage-lcov` (`coverage/lcov.info`) from the workflow run's **Artifacts** panel to inspect test coverage.
+- **`privacy-guard` (`ubuntu-latest`):**
+  - Enforces non-negotiable privacy rules before code merges. Failures print `::error::BROKEN PRIVACY RULE (...)` naming the exact rule violated:
+    1. Forbidden analytics, ads, crash-reporting, or AI SDKs in `pubspec.yaml` / `pubspec.lock`.
+    2. Forbidden Gemini API key env var or Gemini API endpoint (`generativelanguage[.]googleapis[.]com`) strings anywhere in the repo (excluding `.git`, `build`, `node_modules`).
+    3. `android/app/src/main/AndroidManifest.xml` missing `android:allowBackup="false"`.
+    4. Any Android manifest setting `android:usesCleartextTraffic="true"`.
+- **`secrets-scan` (`ubuntu-latest`):**
+  - Runs `gitleaks/gitleaks-action@v2` across full git history (`fetch-depth: 0`). Any failure means a potential secret or credential was committed and must be rotated and purged from git history.
+- **`ios-build` (`macos-latest`):**
+  - Runs **only** on pushes to `main` and manual `workflow_dispatch` to conserve macOS runner minutes. Runs `flutter pub get` and `flutter build ios --no-codesign`.
+
+### Exact Local Commands for Each CI Check
+1. **Install dependencies:**
+   `flutter pub get`
+2. **Formatting check (matches CI exclusion):**
+   `find lib test -type f -name '*.dart' ! -path 'lib/l10n/app_localizations*.dart' -print0 | xargs -0 dart format --output=none --set-exit-if-changed`
+3. **Static analysis:**
+   `flutter analyze`
+4. **Tests & coverage:**
+   `flutter test --coverage`
+5. **Android debug build:**
+   `flutter build apk --debug`
+6. **Privacy guard checks:**
+   - SDK check: `grep -niE '(^|[^a-zA-Z0-9_])(firebase_analytics|google_mobile_ads|sentry(_[a-z0-9_]+)?|(firebase_)?crashlytics|google_generative_ai|firebase_ai|mixpanel(_[a-z0-9_]+)?|amplitude(_[a-z0-9_]+)?|posthog(_[a-z0-9_]+)?|appsflyer(_[a-z0-9_]+)?|adjust(_[a-z0-9_]+)?)([^a-zA-Z0-9_]|$)' pubspec.yaml`
+   - Gemini string check: `grep -rnE --exclude-dir=.git --exclude-dir=build --exclude-dir=node_modules "GEMINI_""API_KEY|generativelanguage""\.googleapis\.com" .`
+   - Android backup check: `grep -E 'android:allowBackup="false"' android/app/src/main/AndroidManifest.xml`
+   - Android cleartext check: `grep -rnE 'android:usesCleartextTraffic\s*=\s*"true"' android/`
+7. **Secrets scan (if `gitleaks` is installed locally):**
+   `gitleaks detect --source . --verbose`
+8. **iOS no-codesign build (macOS with Xcode):**
+   `flutter build ios --no-codesign`
+
 ---
 
 ## Decisions Log
@@ -42,3 +83,8 @@ InboxReset is a privacy-first iOS and Android app (Flutter/Dart) that connects d
 - **S1-002 (Privacy-Safe `toString()` Redaction):** `MessageHeader.toString()` redacts `fromAddress` and `subject`, and `ProviderCredentials.toString()` returns `ProviderCredentials(***)` so accidental debug prints cannot leak PII or secrets.
 - **S1-003 (Registry Pattern):** Implemented `ProviderRegistry` with `withDefaults()` pre-registering Gmail, Yahoo, iCloud, and future stubs (`OutlookProviderStub`, `CustomImapProviderStub`, `JmapProviderStub`) so new providers plug in without touching `lib/analysis/` or `lib/ui/`.
 - **S1-004 (Strict Lint & Formatting):** Enabled `strict-casts`, `strict-inference`, `strict-raw-types`, `public_member_api_docs`, and `page_width: 80` in `analysis_options.yaml` plus `.editorconfig`.
+
+### CI Setup — GitHub Actions & Dependabot
+- **CI-001 (Exact Flutter Pin):** Pinned `environment.flutter: "3.41.2"` in `pubspec.yaml` because `subosito/flutter-action@v2` with `flutter-version-file: pubspec.yaml` requires a fixed version string rather than a range constraint.
+- **CI-002 (macOS Minute Conservation):** Restricted `ios-build` (`macos-latest`) to pushes on `main` and `workflow_dispatch`, while running `verify`, `privacy-guard`, and `secrets-scan` on every push and pull request.
+- **CI-003 (Weekly Dependency Updates):** Added `.github/dependabot.yml` covering `pub` and `github-actions` on a weekly cadence.
