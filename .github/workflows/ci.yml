@@ -64,6 +64,24 @@ jobs:
           path: coverage/lcov.info
           if-no-files-found: error
 
+      - name: Ensure Android Gradle wrapper is configured
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f android/gradlew ] || [ ! -f android/gradle/wrapper/gradle-wrapper.jar ]; then
+            tmpdir="$(mktemp -d)"
+            flutter create --platforms=android --org com.inboxreset --project-name inbox_reset "$tmpdir/app"
+            mkdir -p android/gradle/wrapper
+            cp "$tmpdir/app/android/gradlew" android/gradlew
+            chmod +x android/gradlew
+            cp "$tmpdir/app/android/gradlew.bat" android/gradlew.bat
+            cp "$tmpdir/app/android/gradle/wrapper/gradle-wrapper.jar" android/gradle/wrapper/gradle-wrapper.jar
+            if [ ! -f android/gradle/wrapper/gradle-wrapper.properties ]; then
+              cp "$tmpdir/app/android/gradle/wrapper/gradle-wrapper.properties" android/gradle/wrapper/gradle-wrapper.properties
+            fi
+            rm -rf "$tmpdir"
+          fi
+
       - name: Build Android debug APK
         shell: bash
         run: |
