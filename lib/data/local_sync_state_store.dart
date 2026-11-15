@@ -27,8 +27,7 @@ final class SenderAggregate {
       messageCount: json['messageCount'] as int,
       lastReceivedAt: DateTime.parse(json['lastReceivedAt'] as String),
       hasListUnsubscribe: json['hasListUnsubscribe'] as bool? ?? false,
-      hasOneClickUnsubscribe:
-          json['hasOneClickUnsubscribe'] as bool? ?? false,
+      hasOneClickUnsubscribe: json['hasOneClickUnsubscribe'] as bool? ?? false,
     );
   }
 

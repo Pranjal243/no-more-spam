@@ -184,11 +184,13 @@ final class FakeImapServer {
   }
 
   void _handleExamine(Socket socket, String tag) {
-    final nextUid =
-        messages.isEmpty ? 1 : (messages.map((m) => m.uid).reduce(
-              (a, b) => a > b ? a : b,
-            ) +
-            1);
+    var maxUid = 0;
+    for (final message in messages) {
+      if (message.uid > maxUid) {
+        maxUid = message.uid;
+      }
+    }
+    final nextUid = maxUid + 1;
     final response = StringBuffer()
       ..write('* FLAGS (\\Answered \\Flagged \\Deleted \\Seen \\Draft)\r\n')
       ..write('* ${messages.length} EXISTS\r\n')
@@ -211,9 +213,8 @@ final class FakeImapServer {
       } else if (messages.isNotEmpty) {
         // Reproduce RFC 3501 `n:*` quirk: return the highest existing UID even
         // when `n` exceeds the mailbox maximum UID.
-        final maxUid = messages
-            .map((m) => m.uid)
-            .reduce((a, b) => a > b ? a : b);
+        final uids = messages.map((m) => m.uid);
+        final maxUid = uids.reduce((a, b) => a > b ? a : b);
         matched.add(maxUid);
       }
     } else {
@@ -247,10 +248,10 @@ final class FakeImapServer {
       final seqId = i + 1;
       final flagsStr = msg.flags.join(' ');
       if (criteria.contains('BODY.PEEK[TEXT]')) {
-        final limitMatch =
-            RegExp(r'BODY\.PEEK\[TEXT\]<0\.(\d+)>').firstMatch(criteria);
-        final maxBytes =
-            limitMatch != null ? int.parse(limitMatch.group(1)!) : null;
+        final limitPattern = RegExp(r'BODY\.PEEK\[TEXT\]<0\.(\d+)>');
+        final limitMatch = limitPattern.firstMatch(criteria);
+        final rawLimit = limitMatch?.group(1);
+        final maxBytes = rawLimit == null ? null : int.parse(rawLimit);
         var bodyBytes = utf8.encode(msg.rawBody);
         if (maxBytes != null && bodyBytes.length > maxBytes) {
           bodyBytes = bodyBytes.sublist(0, maxBytes);

@@ -174,14 +174,14 @@ final class ImapReaderService implements EmailProvider {
   }) async {
     final config = _requireConfig();
     final stored = await _syncStateRepository?.load(config.providerId, folder);
-    final initialState = stored ??
-        SyncState(
-          providerId: config.providerId,
-          folder: folder,
-          uidValidity: 0,
-          lastSyncedUid: sinceUid ?? 0,
-          lastSyncedAt: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
-        );
+    final fallbackState = SyncState(
+      providerId: config.providerId,
+      folder: folder,
+      uidValidity: 0,
+      lastSyncedUid: sinceUid ?? 0,
+      lastSyncedAt: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+    );
+    final initialState = stored ?? fallbackState;
     final sinceDays = sinceDate == null
         ? defaultSinceDays
         : _now().toUtc().difference(sinceDate.toUtc()).inDays.clamp(1, 3650);
@@ -262,8 +262,9 @@ final class ImapReaderService implements EmailProvider {
               final uidValidityChanged = state.uidValidity != 0 &&
                   remoteUidValidity != 0 &&
                   remoteUidValidity != state.uidValidity;
-              final effectiveLastUid =
-                  uidValidityChanged ? 0 : state.lastSyncedUid;
+              final effectiveLastUid = uidValidityChanged
+                  ? 0
+                  : state.lastSyncedUid;
 
               final searchCriteria = effectiveLastUid == 0
                   ? 'SINCE ${_formatImapDate(sinceDays ?? defaultSinceDays)}'
@@ -281,11 +282,11 @@ final class ImapReaderService implements EmailProvider {
               final matchedUids = (sequence == null || sequence.isEmpty)
                   ? <int>[]
                   : sequence.toList();
-              final pendingUids = matchedUids
-                  .where((uid) => uid > effectiveLastUid)
-                  .toSet()
-                  .toList()
-                ..sort();
+              final pendingSet = <int>{
+                for (final uid in matchedUids)
+                  if (uid > effectiveLastUid) uid,
+              };
+              final pendingUids = pendingSet.toList()..sort();
 
               final messages = <EmailMessage>[];
               for (var offset = 0;
@@ -463,8 +464,9 @@ final class ImapReaderService implements EmailProvider {
       final hasNext = i < candidates.length - 1;
       final client = _clientFactory(commandTimeout: commandTimeout);
       try {
-        _logProtocol('C: CONNECT ${config.host}:${config.port} '
-            '(ssl=${config.useSsl})');
+        _logProtocol(
+          'C: CONNECT ${config.host}:${config.port} (ssl=${config.useSsl})',
+        );
         await _connectClient(client, config);
         _logProtocol('C: LOGIN <redacted>');
         await _loginClient(client, username, config.appPassword);
@@ -550,9 +552,7 @@ final class ImapReaderService implements EmailProvider {
       pathSeparator: '/',
     );
     _logProtocol('C: EXAMINE $folder');
-    final examined = await _runCommand(
-      () => client.examineMailbox(box),
-    );
+    final examined = await _runCommand(() => client.examineMailbox(box));
     _logProtocol(
       'S: OK EXAMINE $folder uidValidity=${examined.uidValidity ?? 0} '
       'readOnly=${!examined.isReadWrite}',

@@ -96,9 +96,8 @@ void main() {
 
       await service.testConnection();
 
-      final loginCmds = server.receivedCommands
-          .where((c) => c.startsWith('LOGIN '))
-          .toList();
+      final cmds = server.receivedCommands;
+      final loginCmds = cmds.where((c) => c.startsWith('LOGIN ')).toList();
       expect(loginCmds.length, 2);
       expect(loginCmds[0], contains('alice '));
       expect(loginCmds[1], contains('alice@icloud.com '));
@@ -140,8 +139,7 @@ void main() {
       );
     });
 
-    test('throws TimeoutError when server stalls past commandTimeout',
-        () async {
+    test('throws TimeoutError when server stalls past timeout', () async {
       server.stallOnCommandPrefix = 'EXAMINE';
       final service = ImapReaderService(
         config: localConfig(),
@@ -177,8 +175,7 @@ void main() {
   });
 
   group('ImapReaderService.fetchNewHeaders', () {
-    test('decodes RFC 2047 subjects, unfolds headers, tolerates missing fields',
-        () async {
+    test('decodes RFC 2047 subjects and tolerates missing fields', () async {
       // Base64 for "Hello Café" in UTF-8: SGVsbG8gQ2Fmw6k=
       server.messages = const <FakeImapMessage>[
         FakeImapMessage(
@@ -335,8 +332,7 @@ void main() {
   });
 
   group('ImapReaderService.fetchMessageBody and wipeAll', () {
-    test('fetches plain text via BODY.PEEK and converts HTML fallback',
-        () async {
+    test('fetches plain text via BODY.PEEK with HTML fallback', () async {
       server.messages = const <FakeImapMessage>[
         FakeImapMessage(
           uid: 10,
@@ -347,7 +343,8 @@ void main() {
           uid: 11,
           rawHeaders: 'From: b@example.com\r\n\r\n',
           bodyHeaders: 'Content-Type: text/html; charset=utf-8\r\n\r\n',
-          rawBody: '<html><body><p>Click <a href="https://b.test/u">here</a>'
+          rawBody:
+              '<html><body><p>Click <a href="https://b.test/u">here</a>'
               '</p><script>bad()</script></body></html>',
         ),
       ];
