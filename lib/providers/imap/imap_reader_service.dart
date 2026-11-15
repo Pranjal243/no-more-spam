@@ -124,12 +124,18 @@ final class ImapReaderService implements EmailProvider {
   String get id => _activeConfig?.providerId ?? 'imap';
 
   @override
-  String get displayName => switch (id) {
-        'gmail_imap' => 'Gmail',
-        'yahoo_imap' => 'Yahoo Mail',
-        'icloud_imap' => 'iCloud Mail',
-        _ => 'IMAP',
-      };
+  String get displayName {
+    switch (id) {
+      case 'gmail_imap':
+        return 'Gmail';
+      case 'yahoo_imap':
+        return 'Yahoo Mail';
+      case 'icloud_imap':
+        return 'iCloud Mail';
+      default:
+        return 'IMAP';
+    }
+  }
 
   @override
   ProviderCapabilities get capabilities => ProviderCapabilities(
