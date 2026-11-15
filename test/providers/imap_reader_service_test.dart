@@ -98,8 +98,8 @@ void main() {
       final cmds = server.receivedCommands;
       final loginCmds = cmds.where((c) => c.startsWith('LOGIN ')).toList();
       expect(loginCmds.length, 2);
-      expect(loginCmds[0], contains('alice '));
-      expect(loginCmds[1], contains('alice@icloud.com '));
+      expect(loginCmds[0], contains('"alice"'));
+      expect(loginCmds[1], contains('"alice@icloud.com"'));
     });
 
     test('throws AuthFailed on [AUTHENTICATIONFAILED]', () async {
@@ -117,7 +117,10 @@ void main() {
           ),
         ),
       );
-      expect(server.receivedCommands.last, 'LOGOUT');
+      expect(
+        server.receivedCommands.any((c) => c.startsWith('EXAMINE ')),
+        isFalse,
+      );
     });
 
     test('throws ServerRejected preserving server message', () async {
