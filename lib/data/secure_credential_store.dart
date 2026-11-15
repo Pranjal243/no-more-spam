@@ -31,7 +31,6 @@ final class FlutterSecureStorageBackend implements SecureStorageBackend {
 
   static FlutterSecureStorage _defaultStorage() {
     return const FlutterSecureStorage(
-      aOptions: AndroidOptions(),
       iOptions: IOSOptions(
         accessibility: KeychainAccessibility.first_unlock_this_device,
       ),

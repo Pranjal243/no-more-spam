@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:inbox_reset/core/core.dart';
 import 'package:inbox_reset/data/data.dart';
 import 'package:inbox_reset/providers/providers.dart';
 
@@ -284,7 +283,7 @@ void main() {
         folder: 'INBOX',
         uidValidity: 1001,
         lastSyncedUid: 500,
-        lastSyncedAt: DateTime.utc(2026, 11, 1),
+        lastSyncedAt: DateTime.utc(2026, 11),
       );
 
       final result = await service.fetchNewHeaders(staleState);

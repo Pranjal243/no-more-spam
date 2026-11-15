@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:inbox_reset/core/core.dart';
 import 'package:inbox_reset/data/data.dart';
 import 'package:inbox_reset/providers/providers.dart';
 
