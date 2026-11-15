@@ -177,19 +177,20 @@ void main() {
   group('ImapReaderService.fetchNewHeaders', () {
     test('decodes RFC 2047 subjects and tolerates missing fields', () async {
       // Base64 for "Hello Café" in UTF-8: SGVsbG8gQ2Fmw6k=
+      const cafeHeaders =
+          'From: =?UTF-8?B?Q2Fmw6kgTmV3cw==?= <cafe@example.com>\r\n'
+          'Subject: =?UTF-8?B?SGVsbG8gQ2Fmw6k=?=\r\n'
+          ' Weekly\r\n'
+          '\tUpdate\r\n'
+          'Date: Sat, 14 Nov 2026 08:00:00 +0000\r\n'
+          'List-Unsubscribe: <https://example.com/unsub>\r\n'
+          'List-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n'
+          'List-Id: <cafe.example.com>\r\n'
+          'Precedence: bulk\r\n\r\n';
       server.messages = const <FakeImapMessage>[
         FakeImapMessage(
           uid: 101,
-          rawHeaders:
-              'From: =?UTF-8?B?Q2Fmw6kgTmV3cw==?= <cafe@example.com>\r\n'
-              'Subject: =?UTF-8?B?SGVsbG8gQ2Fmw6k=?=\r\n'
-              ' Weekly\r\n'
-              '\tUpdate\r\n'
-              'Date: Sat, 14 Nov 2026 08:00:00 +0000\r\n'
-              'List-Unsubscribe: <https://example.com/unsub>\r\n'
-              'List-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n'
-              'List-Id: <cafe.example.com>\r\n'
-              'Precedence: bulk\r\n\r\n',
+          rawHeaders: cafeHeaders,
         ),
         FakeImapMessage(
           uid: 102,
@@ -333,6 +334,9 @@ void main() {
 
   group('ImapReaderService.fetchMessageBody and wipeAll', () {
     test('fetches plain text via BODY.PEEK with HTML fallback', () async {
+      const rawHtmlBody =
+          '<html><body><p>Click <a href="https://b.test/u">here</a>'
+          '</p><script>bad()</script></body></html>';
       server.messages = const <FakeImapMessage>[
         FakeImapMessage(
           uid: 10,
@@ -343,9 +347,7 @@ void main() {
           uid: 11,
           rawHeaders: 'From: b@example.com\r\n\r\n',
           bodyHeaders: 'Content-Type: text/html; charset=utf-8\r\n\r\n',
-          rawBody:
-              '<html><body><p>Click <a href="https://b.test/u">here</a>'
-              '</p><script>bad()</script></body></html>',
+          rawBody: rawHtmlBody,
         ),
       ];
 

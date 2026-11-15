@@ -56,6 +56,10 @@ final class ImapReaderService implements EmailProvider {
         _clientFactory = clientFactory ?? _defaultClientFactory,
         _now = now ?? DateTime.now;
 
+  static const ServerRejected _readWriteRejected = ServerRejected(
+    serverMessage: 'Mailbox opened read-write instead of read-only.',
+  );
+
   static const String _headerFetchCriteria =
       '(UID FLAGS BODY.PEEK[HEADER.FIELDS ('
       'FROM SUBJECT DATE LIST-UNSUBSCRIBE '
@@ -218,9 +222,7 @@ final class ImapReaderService implements EmailProvider {
         (client) async {
           final box = await _examineFolder(client, 'INBOX');
           if (box.isReadWrite) {
-            throw const ServerRejected(
-              serverMessage: 'Mailbox opened read-write instead of read-only.',
-            );
+            throw _readWriteRejected;
           }
         },
       );
@@ -252,19 +254,17 @@ final class ImapReaderService implements EmailProvider {
               cancellationToken?.throwIfCancelled();
               final examined = await _examineFolder(client, state.folder);
               if (examined.isReadWrite) {
-                throw const ServerRejected(
-                  serverMessage:
-                      'Mailbox opened read-write instead of read-only.',
-                );
+                throw _readWriteRejected;
               }
 
               final remoteUidValidity = examined.uidValidity ?? 0;
               final uidValidityChanged = state.uidValidity != 0 &&
                   remoteUidValidity != 0 &&
                   remoteUidValidity != state.uidValidity;
-              final effectiveLastUid = uidValidityChanged
-                  ? 0
-                  : state.lastSyncedUid;
+              var effectiveLastUid = state.lastSyncedUid;
+              if (uidValidityChanged) {
+                effectiveLastUid = 0;
+              }
 
               final searchCriteria = effectiveLastUid == 0
                   ? 'SINCE ${_formatImapDate(sinceDays ?? defaultSinceDays)}'
@@ -282,16 +282,17 @@ final class ImapReaderService implements EmailProvider {
               final matchedUids = (sequence == null || sequence.isEmpty)
                   ? <int>[]
                   : sequence.toList();
-              final pendingSet = <int>{
-                for (final uid in matchedUids)
-                  if (uid > effectiveLastUid) uid,
-              };
+              final pendingSet = <int>{};
+              for (final uid in matchedUids) {
+                if (uid > effectiveLastUid) {
+                  pendingSet.add(uid);
+                }
+              }
               final pendingUids = pendingSet.toList()..sort();
 
               final messages = <EmailMessage>[];
-              for (var offset = 0;
-                  offset < pendingUids.length;
-                  offset += batchSize) {
+              var offset = 0;
+              while (offset < pendingUids.length) {
                 cancellationToken?.throwIfCancelled();
                 final end = (offset + batchSize).clamp(0, pendingUids.length);
                 final batch = pendingUids.sublist(offset, end);
@@ -321,6 +322,7 @@ final class ImapReaderService implements EmailProvider {
                     totalEstimated: pendingUids.length,
                   ),
                 );
+                offset += batchSize;
               }
 
               cancellationToken?.throwIfCancelled();
@@ -370,10 +372,7 @@ final class ImapReaderService implements EmailProvider {
             (client) async {
               final examined = await _examineFolder(client, folder);
               if (examined.isReadWrite) {
-                throw const ServerRejected(
-                  serverMessage:
-                      'Mailbox opened read-write instead of read-only.',
-                );
+                throw _readWriteRejected;
               }
               final criteria =
                   '(UID FLAGS BODY.PEEK[HEADER.FIELDS ('
