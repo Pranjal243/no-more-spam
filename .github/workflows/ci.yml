@@ -151,6 +151,23 @@ jobs:
           cache: true
           flutter-version-file: pubspec.yaml
 
+      - name: Ensure iOS Xcode project is configured
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f ios/Runner.xcodeproj/project.pbxproj ]; then
+            tmpdir="$(mktemp -d)"
+            flutter create --platforms=ios --org com.inboxreset --project-name inbox_reset "$tmpdir/app"
+            for f in Info.plist AppDelegate.swift; do
+              if [ -f "ios/Runner/$f" ]; then
+                cp "ios/Runner/$f" "$tmpdir/app/ios/Runner/$f"
+              fi
+            done
+            mkdir -p ios
+            cp -R "$tmpdir/app/ios/." ios/
+            rm -rf "$tmpdir"
+          fi
+
       - name: Install dependencies
         run: flutter pub get
 
