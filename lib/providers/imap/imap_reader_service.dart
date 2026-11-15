@@ -34,27 +34,56 @@ typedef ProtocolLogCallback = void Function(String line);
 /// - Never logs credentials, email addresses, subjects, or bodies.
 final class ImapReaderService implements EmailProvider {
   /// Creates an [ImapReaderService].
-  ImapReaderService({
+  factory ImapReaderService({
     ImapConfig? config,
     CredentialStore? credentialStore,
     SyncStateRepository? syncStateRepository,
     SenderAggregateStore? aggregateStore,
-    this.connectTimeout = const Duration(seconds: 15),
-    this.commandTimeout = const Duration(seconds: 30),
-    this.batchSize = 200,
-    this.defaultSinceDays = 30,
-    this.maxBodyBytes = 256 * 1024,
-    this.maxRetries = 2,
-    this.initialBackoff = const Duration(milliseconds: 250),
+    Duration connectTimeout = const Duration(seconds: 15),
+    Duration commandTimeout = const Duration(seconds: 30),
+    int batchSize = 200,
+    int defaultSinceDays = 30,
+    int maxBodyBytes = 256 * 1024,
+    int maxRetries = 2,
+    Duration initialBackoff = const Duration(milliseconds: 250),
     ImapClientFactory? clientFactory,
-    this.protocolLogger,
+    ProtocolLogCallback? protocolLogger,
     DateTime Function()? now,
-  })  : _activeConfig = config,
-        _credentialStore = credentialStore,
-        _syncStateRepository = syncStateRepository,
-        _aggregateStore = aggregateStore,
-        _clientFactory = clientFactory ?? _defaultClientFactory,
-        _now = now ?? DateTime.now;
+  }) {
+    return ImapReaderService._(
+      config,
+      credentialStore,
+      syncStateRepository,
+      aggregateStore,
+      connectTimeout,
+      commandTimeout,
+      batchSize,
+      defaultSinceDays,
+      maxBodyBytes,
+      maxRetries,
+      initialBackoff,
+      clientFactory ?? _defaultClientFactory,
+      protocolLogger,
+      now ?? DateTime.now,
+    );
+  }
+
+  ImapReaderService._(
+    this._activeConfig,
+    this._credentialStore,
+    this._syncStateRepository,
+    this._aggregateStore,
+    this.connectTimeout,
+    this.commandTimeout,
+    this.batchSize,
+    this.defaultSinceDays,
+    this.maxBodyBytes,
+    this.maxRetries,
+    this.initialBackoff,
+    this._clientFactory,
+    this.protocolLogger,
+    this._now,
+  );
 
   static const ServerRejected _readWriteRejected = ServerRejected(
     serverMessage: 'Mailbox opened read-write instead of read-only.',
@@ -423,7 +452,8 @@ final class ImapReaderService implements EmailProvider {
 
   Future<T> _runExclusive<T>(Future<T> Function() action) {
     final completer = Completer<T>();
-    _serialQueue = _serialQueue.catchError((Object _) {}).then((_) async {
+    final previous = _serialQueue.catchError((Object _) {});
+    _serialQueue = previous.then((_) async {
       try {
         completer.complete(await action());
       } on Object catch (error, stackTrace) {
@@ -490,14 +520,13 @@ final class ImapReaderService implements EmailProvider {
 
   Future<void> _connectClient(ImapClient client, ImapConfig config) async {
     try {
-      await client
-          .connectToServer(
-            config.host,
-            config.port,
-            isSecure: config.useSsl,
-            timeout: connectTimeout,
-          )
-          .timeout(connectTimeout);
+      final connectFuture = client.connectToServer(
+        config.host,
+        config.port,
+        isSecure: config.useSsl,
+        timeout: connectTimeout,
+      );
+      await connectFuture.timeout(connectTimeout);
     } on TimeoutException {
       throw TimeoutError(
         'Timed out connecting to ${config.host}:${config.port}.',
@@ -670,10 +699,11 @@ final class ImapReaderService implements EmailProvider {
     if (raw == null || raw.trim().isEmpty) {
       return null;
     }
-    final looksLikeHtml = RegExp(
+    final htmlTagPattern = RegExp(
       r'<(html|body|div|p|br|table|a)\b',
       caseSensitive: false,
-    ).hasMatch(raw);
+    );
+    final looksLikeHtml = htmlTagPattern.hasMatch(raw);
     final result = looksLikeHtml ? htmlToPlainText(raw) : raw.trim();
     return result.isEmpty ? null : _capText(result);
   }
