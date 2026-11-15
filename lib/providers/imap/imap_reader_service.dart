@@ -89,10 +89,10 @@ final class ImapReaderService implements EmailProvider {
     serverMessage: 'Mailbox opened read-write instead of read-only.',
   );
 
-  static const String _headerFetchCriteria =
-      '(UID FLAGS BODY.PEEK[HEADER.FIELDS ('
-      'FROM SUBJECT DATE LIST-UNSUBSCRIBE '
-      'LIST-UNSUBSCRIBE-POST LIST-ID PRECEDENCE)])';
+  static const String _h1 = '(UID FLAGS BODY.PEEK[HEADER.FIELDS (';
+  static const String _h2 = 'FROM SUBJECT DATE LIST-UNSUBSCRIBE ';
+  static const String _h3 = 'LIST-UNSUBSCRIBE-POST LIST-ID PRECEDENCE)])';
+  static const String _headerFetchCriteria = '$_h1$_h2$_h3';
 
   static const List<String> _imapMonths = <String>[
     'Jan',
@@ -167,15 +167,17 @@ final class ImapReaderService implements EmailProvider {
   }
 
   @override
-  ProviderCapabilities get capabilities => ProviderCapabilities(
-        supportsReadOnlyExamine: true,
-        supportsUidValidity: true,
-        supportsBodyPeekFallback: true,
-        requiresAppPassword: true,
-        defaultHost: _activeConfig?.host,
-        defaultPort: _activeConfig?.port ?? 993,
-        usesTls: _activeConfig?.useSsl ?? true,
-      );
+  ProviderCapabilities get capabilities {
+    return ProviderCapabilities(
+      supportsReadOnlyExamine: true,
+      supportsUidValidity: true,
+      supportsBodyPeekFallback: true,
+      requiresAppPassword: true,
+      defaultHost: _activeConfig?.host,
+      defaultPort: _activeConfig?.port ?? 993,
+      usesTls: _activeConfig?.useSsl ?? true,
+    );
+  }
 
   @override
   Future<void> connect(ProviderCredentials credentials) async {
@@ -221,9 +223,11 @@ final class ImapReaderService implements EmailProvider {
       lastSyncedAt: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
     );
     final initialState = stored ?? fallbackState;
-    final sinceDays = sinceDate == null
-        ? defaultSinceDays
-        : _now().toUtc().difference(sinceDate.toUtc()).inDays.clamp(1, 3650);
+    var sinceDays = defaultSinceDays;
+    if (sinceDate != null) {
+      final delta = _now().toUtc().difference(sinceDate.toUtc());
+      sinceDays = delta.inDays.clamp(1, 3650);
+    }
 
     final result = await fetchNewHeaders(
       initialState,
@@ -232,10 +236,9 @@ final class ImapReaderService implements EmailProvider {
     );
     await _syncStateRepository?.save(result.syncState);
 
-    final headers = result.messages
-        .take(limit ?? result.messages.length)
-        .map((message) => message.toMessageHeader(folder: folder))
-        .toList(growable: false);
+    final limited = result.messages.take(limit ?? result.messages.length);
+    final mapped = limited.map((m) => m.toMessageHeader(folder: folder));
+    final headers = mapped.toList(growable: false);
 
     return HeaderSyncResult(
       headers: headers,
@@ -293,17 +296,20 @@ final class ImapReaderService implements EmailProvider {
               }
 
               final remoteUidValidity = examined.uidValidity ?? 0;
-              final uidValidityChanged = state.uidValidity != 0 &&
-                  remoteUidValidity != 0 &&
-                  remoteUidValidity != state.uidValidity;
+              final hasOldUid = state.uidValidity != 0;
+              final hasNewUid = remoteUidValidity != 0;
+              final uidChanged = remoteUidValidity != state.uidValidity;
+              final uidValidityChanged = hasOldUid && hasNewUid && uidChanged;
               var effectiveLastUid = state.lastSyncedUid;
               if (uidValidityChanged) {
                 effectiveLastUid = 0;
               }
 
-              final searchCriteria = effectiveLastUid == 0
-                  ? 'SINCE ${_formatImapDate(sinceDays ?? defaultSinceDays)}'
-                  : 'UID ${effectiveLastUid + 1}:*';
+              var searchCriteria = 'UID ${effectiveLastUid + 1}:*';
+              if (effectiveLastUid == 0) {
+                final dateStr = _formatImapDate(sinceDays ?? defaultSinceDays);
+                searchCriteria = 'SINCE $dateStr';
+              }
 
               _logProtocol('C: UID SEARCH $searchCriteria');
               final searchResult = await _runCommand(
@@ -314,16 +320,18 @@ final class ImapReaderService implements EmailProvider {
               );
 
               final sequence = searchResult.matchingSequence;
-              final matchedUids = (sequence == null || sequence.isEmpty)
-                  ? <int>[]
-                  : sequence.toList();
+              var matchedUids = <int>[];
+              if (sequence != null && sequence.isNotEmpty) {
+                matchedUids = sequence.toList();
+              }
               final pendingSet = <int>{};
               for (final uid in matchedUids) {
                 if (uid > effectiveLastUid) {
                   pendingSet.add(uid);
                 }
               }
-              final pendingUids = pendingSet.toList()..sort();
+              final pendingUids = pendingSet.toList();
+              pendingUids.sort();
 
               final messages = <EmailMessage>[];
               var offset = 0;
@@ -333,10 +341,8 @@ final class ImapReaderService implements EmailProvider {
                 final batch = pendingUids.sublist(offset, end);
                 final fetchSeq = MessageSequence.fromIds(batch, isUid: true);
 
-                _logProtocol(
-                  'C: UID FETCH ${batch.first}:${batch.last} '
-                  '$_headerFetchCriteria',
-                );
+                final range = '${batch.first}:${batch.last}';
+                _logProtocol('C: UID FETCH $range $_headerFetchCriteria');
                 final fetchResult = await _runCommand(
                   () => client.uidFetchMessages(
                     fetchSeq,
@@ -370,10 +376,12 @@ final class ImapReaderService implements EmailProvider {
                 }
               }
 
+              var nextUidValidity = state.uidValidity;
+              if (remoteUidValidity != 0) {
+                nextUidValidity = remoteUidValidity;
+              }
               final nextState = state.copyWith(
-                uidValidity: remoteUidValidity != 0
-                    ? remoteUidValidity
-                    : state.uidValidity,
+                uidValidity: nextUidValidity,
                 lastSyncedUid: highestUid,
                 lastSyncedAt: _now().toUtc(),
               );
@@ -409,10 +417,11 @@ final class ImapReaderService implements EmailProvider {
               if (examined.isReadWrite) {
                 throw _readWriteRejected;
               }
-              final criteria =
-                  '(UID FLAGS BODY.PEEK[HEADER.FIELDS ('
-                  'CONTENT-TYPE CONTENT-TRANSFER-ENCODING MIME-VERSION)] '
-                  'BODY.PEEK[TEXT]<0.$maxBodyBytes>)';
+              const c1 = '(UID FLAGS BODY.PEEK[HEADER.FIELDS (';
+              const c2 = 'CONTENT-TYPE CONTENT-TRANSFER-ENCODING ';
+              const c3 = 'MIME-VERSION)] ';
+              final c4 = 'BODY.PEEK[TEXT]<0.$maxBodyBytes>)';
+              final criteria = '$c1$c2$c3$c4';
               _logProtocol('C: UID FETCH $uid $criteria');
               final result = await _runCommand(
                 () => client.uidFetchMessage(
@@ -587,10 +596,9 @@ final class ImapReaderService implements EmailProvider {
     );
     _logProtocol('C: EXAMINE $folder');
     final examined = await _runCommand(() => client.examineMailbox(box));
-    _logProtocol(
-      'S: OK EXAMINE $folder uidValidity=${examined.uidValidity ?? 0} '
-      'readOnly=${!examined.isReadWrite}',
-    );
+    final uidVal = examined.uidValidity ?? 0;
+    final ro = !examined.isReadWrite;
+    _logProtocol('S: OK EXAMINE $folder uidValidity=$uidVal readOnly=$ro');
     return examined;
   }
 
@@ -666,12 +674,13 @@ final class ImapReaderService implements EmailProvider {
     }
 
     final decodedSubject = mime.decodeSubject()?.trim();
-    final subject = (decodedSubject != null && decodedSubject.isNotEmpty)
-        ? decodedSubject
-        : (headerMap['subject'] ?? '');
+    var subject = headerMap['subject'] ?? '';
+    if (decodedSubject != null && decodedSubject.isNotEmpty) {
+      subject = decodedSubject;
+    }
 
-    final date = mime.decodeDate()?.toUtc() ??
-        DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+    final fallbackDate = DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+    final date = mime.decodeDate()?.toUtc() ?? fallbackDate;
 
     return EmailMessage(
       uid: uid,
@@ -715,8 +724,9 @@ final class ImapReaderService implements EmailProvider {
     return text.substring(0, maxBodyBytes);
   }
 
-  static String _unfoldHeader(String value) =>
-      value.replaceAll(RegExp(r'\r?\n[ \t]+'), ' ');
+  static String _unfoldHeader(String value) {
+    return value.replaceAll(RegExp(r'\r?\n[ \t]+'), ' ');
+  }
 
   static String _fallbackAddress(String raw) {
     final match = RegExp(r'<([^<>@\s]+@[^<>@\s]+)>').firstMatch(raw);
@@ -728,11 +738,19 @@ final class ImapReaderService implements EmailProvider {
 
   static bool _looksLikeAuthFailure(String message) {
     final lower = message.toLowerCase();
-    return lower.contains('[authenticationfailed]') ||
-        lower.contains('authentication failed') ||
-        lower.contains('invalid credentials') ||
-        lower.contains('bad username or password') ||
-        lower.startsWith('no ');
+    if (lower.contains('[authenticationfailed]')) {
+      return true;
+    }
+    if (lower.contains('authentication failed')) {
+      return true;
+    }
+    if (lower.contains('invalid credentials')) {
+      return true;
+    }
+    if (lower.contains('bad username or password')) {
+      return true;
+    }
+    return lower.startsWith('no ');
   }
 
   static String _inferProviderId(String host) {
