@@ -195,6 +195,10 @@ final class GuideStep {
       }
     }
 
+    final immutableTroubleshoot = List<GuideTroubleshootItem>.unmodifiable(
+      troubleshootItems,
+    );
+
     return GuideStep(
       id: id,
       type: type,
@@ -204,8 +208,7 @@ final class GuideStep {
       url: url,
       urlLabel: urlLabel,
       icon: icon,
-      troubleshootItems:
-          List<GuideTroubleshootItem>.unmodifiable(troubleshootItems),
+      troubleshootItems: immutableTroubleshoot,
     );
   }
 
@@ -338,13 +341,14 @@ final class ProviderGuide {
       cleanup = GuideCleanupSection.fromJson(rawCleanup);
     }
 
+    final tips = List<GuideTroubleshootItem>.unmodifiable(troubleshooting);
+
     return ProviderGuide(
       id: id,
       displayName: displayName,
       imapPreset: imapPreset,
       steps: List<GuideStep>.unmodifiable(steps),
-      troubleshooting:
-          List<GuideTroubleshootItem>.unmodifiable(troubleshooting),
+      troubleshooting: tips,
       lastVerified: lastVerified,
       icon: _optionalString(json, 'icon'),
       supportedDomains: List<String>.unmodifiable(domains),
@@ -475,9 +479,7 @@ String? _optionalString(Map<String, dynamic> json, String key) {
 Uri _requireHttpsUri(Map<String, dynamic> json, String key) {
   final raw = _requireNonEmptyString(json, key);
   final uri = Uri.tryParse(raw);
-  if (uri == null ||
-      uri.scheme.toLowerCase() != 'https' ||
-      uri.host.isEmpty) {
+  if (uri == null || uri.scheme.toLowerCase() != 'https' || uri.host.isEmpty) {
     throw GuideSchemaException('Field "$key" must be a valid https:// URL.');
   }
   return uri;
@@ -485,8 +487,8 @@ Uri _requireHttpsUri(Map<String, dynamic> json, String key) {
 
 String _requireVerifiedDate(Map<String, dynamic> json, String key) {
   final raw = _requireNonEmptyString(json, key);
-  if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(raw) ||
-      DateTime.tryParse(raw) == null) {
+  final validPattern = RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(raw);
+  if (!validPattern || DateTime.tryParse(raw) == null) {
     throw GuideSchemaException('Field "$key" must be a YYYY-MM-DD date.');
   }
   return raw;

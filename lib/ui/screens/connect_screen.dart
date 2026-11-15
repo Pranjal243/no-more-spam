@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../onboarding/guide_repository.dart';
@@ -64,7 +66,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
     _linkOpener = widget.linkOpener ?? const UrlLauncherLinkOpener();
     _connectionTester =
         widget.connectionTester ?? ImapMailboxConnectionTester();
-    _initialize();
+    unawaited(_initialize());
   }
 
   Future<void> _initialize() async {

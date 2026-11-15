@@ -1,5 +1,6 @@
+import 'dart:ui' show Tristate;
+
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inbox_reset/inbox_reset.dart';
@@ -134,8 +135,12 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        await tester.ensureVisible(
+          find.byKey(Key('provider_tile_${guide.id}')),
+        );
         await tester.tap(find.byKey(Key('provider_tile_${guide.id}')));
         await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byKey(const Key('start_setup_button')));
         await tester.tap(find.byKey(const Key('start_setup_button')));
         await tester.pumpAndSettle();
 
@@ -149,10 +154,16 @@ void main() {
           expect(find.text(step.body), findsOneWidget);
 
           if (step.type == GuideStepType.openUrl) {
+            await tester.ensureVisible(
+              find.byKey(const Key('wizard_open_url_button')),
+            );
             await tester.tap(find.byKey(const Key('wizard_open_url_button')));
             await tester.pumpAndSettle();
             expect(linkOpener.openedUrls, contains(step.url));
           } else if (step.type == GuideStepType.troubleshoot) {
+            await tester.ensureVisible(
+              find.byKey(const Key('wizard_troubleshoot_item_0')),
+            );
             await tester.tap(
               find.byKey(const Key('wizard_troubleshoot_item_0')),
             );
@@ -224,10 +235,13 @@ void main() {
         findsOneWidget,
       );
 
-      final comingSoonSemantics = tester.getSemantics(
-        find.byKey(const Key('provider_tile_coming_soon')),
+      final comingSoonFinder = find.byKey(
+        const Key('provider_tile_coming_soon'),
       );
-      expect(comingSoonSemantics.hasFlag(SemanticsFlag.isEnabled), isFalse);
+      await tester.ensureVisible(comingSoonFinder);
+      final node = tester.getSemantics(comingSoonFinder);
+      final data = node.getSemanticsData();
+      expect(data.flagsCollection.isEnabled, Tristate.isFalse);
 
       await tester.ensureVisible(find.byKey(const Key('why_need_this_button')));
       await tester.tap(find.byKey(const Key('why_need_this_button')));
@@ -256,10 +270,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.ensureVisible(
+        find.byKey(const Key('wizard_input_email_field')),
+      );
       await tester.enterText(
         find.byKey(const Key('wizard_input_email_field')),
         'alice@icloud.com',
       );
+      await tester.ensureVisible(find.byKey(const Key('wizard_paste_button')));
       await tester.tap(find.byKey(const Key('wizard_paste_button')));
       await tester.pumpAndSettle();
 
@@ -270,6 +288,7 @@ void main() {
       expect(passwordField.controller!.text, 'abcd-efghijklmnop');
 
       simulatedClipboard = 'abcd - efgh - ijkl - mnop';
+      await tester.ensureVisible(find.byKey(const Key('wizard_paste_button')));
       await tester.tap(find.byKey(const Key('wizard_paste_button')));
       await tester.pumpAndSettle();
       expect(passwordField.controller!.text, 'abcd-efgh-ijkl-mnop');
@@ -278,11 +297,17 @@ void main() {
         find.byKey(const Key('wizard_clear_clipboard_banner')),
         findsOneWidget,
       );
+      await tester.ensureVisible(
+        find.byKey(const Key('wizard_clear_clipboard_button')),
+      );
       await tester.tap(find.byKey(const Key('wizard_clear_clipboard_button')));
       await tester.pumpAndSettle();
       expect(simulatedClipboard, '');
       expect(find.text('Clipboard cleared.'), findsOneWidget);
 
+      await tester.ensureVisible(
+        find.byKey(const Key('wizard_toggle_password_visibility')),
+      );
       await tester.tap(
         find.byKey(const Key('wizard_toggle_password_visibility')),
       );
@@ -332,9 +357,15 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        await tester.ensureVisible(
+          find.byKey(const Key('wizard_input_email_field')),
+        );
         await tester.enterText(
           find.byKey(const Key('wizard_input_email_field')),
           'user@example.com',
+        );
+        await tester.ensureVisible(
+          find.byKey(const Key('wizard_input_password_field')),
         );
         await tester.enterText(
           find.byKey(const Key('wizard_input_password_field')),
@@ -436,6 +467,9 @@ void main() {
       await tester.tap(find.text('Finish'));
       await tester.pumpAndSettle();
 
+      await tester.ensureVisible(
+        find.byKey(const Key('finish_open_revoke_link_button')),
+      );
       await tester.tap(find.byKey(const Key('finish_open_revoke_link_button')));
       await tester.pumpAndSettle();
       expect(

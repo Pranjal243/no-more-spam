@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -77,7 +79,7 @@ class _GuideWizardScreenState extends State<GuideWizardScreen> {
     _stepIndex = widget.initialStepIndex.clamp(0, maxIndex);
     _emailController = TextEditingController(text: widget.initialEmail);
     _passwordController = TextEditingController();
-    _persistStep();
+    unawaited(_persistStep());
   }
 
   @override
@@ -90,7 +92,7 @@ class _GuideWizardScreenState extends State<GuideWizardScreen> {
       _connected = false;
       _showClearClipboardOffer = false;
       _clipboardCleared = false;
-      _persistStep();
+      unawaited(_persistStep());
     }
   }
 

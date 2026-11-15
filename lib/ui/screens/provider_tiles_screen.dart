@@ -347,11 +347,12 @@ class _DisabledComingSoonTile extends StatelessWidget {
     final muted = colors.onSurface.withValues(alpha: 0.45);
 
     return Semantics(
+      key: const Key('provider_tile_coming_soon'),
       button: true,
       enabled: false,
+      excludeSemantics: true,
       label: '$title. $subtitle',
       child: Material(
-        key: const Key('provider_tile_coming_soon'),
         color: colors.surfaceContainerLow.withValues(alpha: 0.6),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),

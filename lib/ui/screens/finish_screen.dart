@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
@@ -44,7 +46,7 @@ class _FinishScreenState extends State<FinishScreen> {
     _repository = widget.guideRepository ?? GuideRepository();
     _linkOpener = widget.linkOpener ?? const UrlLauncherLinkOpener();
     widget.sessionController?.addListener(_onSessionChanged);
-    _loadGuides();
+    unawaited(_loadGuides());
   }
 
   @override

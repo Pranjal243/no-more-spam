@@ -158,8 +158,8 @@ void main() {
     });
 
     test('rejects http:// URLs in guide steps via schema validation', () async {
-      final raw =
-          await rootBundle.loadString(GuideRepository.bundledAssetPath);
+      const path = GuideRepository.bundledAssetPath;
+      final raw = await rootBundle.loadString(path);
       final mutated = raw.replaceFirst('https://', 'http://');
       expect(
         () => ProviderGuideCatalog.fromJsonString(mutated),
@@ -233,9 +233,8 @@ void main() {
         const WizardProgress(guideId: 'icloud_imap', stepIndex: 2),
       );
 
-      final raw = await File(
-        '${tempDir.path}/${store.fileName}',
-      ).readAsString();
+      final file = File('${tempDir.path}/${store.fileName}');
+      final raw = await file.readAsString();
       final decoded = jsonDecode(raw) as Map<String, dynamic>;
       expect(decoded.keys.toSet(), equals(<String>{'guideId', 'stepIndex'}));
 
