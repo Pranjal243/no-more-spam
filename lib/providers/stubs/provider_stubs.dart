@@ -59,7 +59,6 @@ final class GmailImapProviderStub extends UnimplementedEmailProviderStub {
         supportsBodyPeekFallback: true,
         requiresAppPassword: true,
         defaultHost: ProviderPreset.gmail.host,
-        defaultPort: ProviderPreset.gmail.port,
       );
 }
 
@@ -81,7 +80,6 @@ final class YahooImapProviderStub extends UnimplementedEmailProviderStub {
         supportsBodyPeekFallback: true,
         requiresAppPassword: true,
         defaultHost: ProviderPreset.yahoo.host,
-        defaultPort: ProviderPreset.yahoo.port,
       );
 }
 
@@ -103,7 +101,6 @@ final class IcloudImapProviderStub extends UnimplementedEmailProviderStub {
         supportsBodyPeekFallback: true,
         requiresAppPassword: true,
         defaultHost: ProviderPreset.icloud.host,
-        defaultPort: ProviderPreset.icloud.port,
       );
 }
 

@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-/// Persisted incremental sync checkpoint for a single mailbox folder.
+/// Persisted incremental sync checkpoint for a single account and mailbox.
 ///
 /// Stores only protocol sync pointers (`uidValidity` and `lastSyncedUid`),
 /// never message subjects, bodies, or credentials.
@@ -13,10 +13,30 @@ final class SyncState {
     required this.uidValidity,
     required this.lastSyncedUid,
     required this.lastSyncedAt,
+    this.accountId = '',
   });
+
+  /// Creates an initial empty [SyncState] for first-time syncs.
+  factory SyncState.initial({
+    required String providerId,
+    String folder = 'INBOX',
+    String accountId = '',
+  }) {
+    return SyncState(
+      providerId: providerId,
+      folder: folder,
+      uidValidity: 0,
+      lastSyncedUid: 0,
+      lastSyncedAt: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+      accountId: accountId,
+    );
+  }
 
   /// Identifier of the `EmailProvider` this state belongs to.
   final String providerId;
+
+  /// Optional non-sensitive account scope key (e.g. hashed address or alias).
+  final String accountId;
 
   /// Mailbox folder name (e.g., `INBOX`).
   final String folder;
@@ -33,6 +53,7 @@ final class SyncState {
   /// Returns an updated copy of this [SyncState].
   SyncState copyWith({
     String? providerId,
+    String? accountId,
     String? folder,
     int? uidValidity,
     int? lastSyncedUid,
@@ -40,6 +61,7 @@ final class SyncState {
   }) {
     return SyncState(
       providerId: providerId ?? this.providerId,
+      accountId: accountId ?? this.accountId,
       folder: folder ?? this.folder,
       uidValidity: uidValidity ?? this.uidValidity,
       lastSyncedUid: lastSyncedUid ?? this.lastSyncedUid,
@@ -54,6 +76,7 @@ final class SyncState {
     }
     return other is SyncState &&
         other.providerId == providerId &&
+        other.accountId == accountId &&
         other.folder == folder &&
         other.uidValidity == uidValidity &&
         other.lastSyncedUid == lastSyncedUid &&
@@ -63,6 +86,7 @@ final class SyncState {
   @override
   int get hashCode => Object.hash(
         providerId,
+        accountId,
         folder,
         uidValidity,
         lastSyncedUid,

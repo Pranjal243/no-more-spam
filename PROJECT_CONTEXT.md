@@ -85,6 +85,12 @@ CI runs automatically on every `push` (all branches), every `pull_request`, and 
 - **S1-004 (Strict Lint & Formatting):** Enabled `strict-casts`, `strict-inference`, `strict-raw-types`, `public_member_api_docs`, and `page_width: 80` in `analysis_options.yaml` plus `.editorconfig`.
 
 ### CI Setup — GitHub Actions & Dependabot
-- **CI-001 (Exact Flutter Pin):** Pinned `environment.flutter: "3.41.2"` in `pubspec.yaml` because `subosito/flutter-action@v2` with `flutter-version-file: pubspec.yaml` requires a fixed version string rather than a range constraint.
+- **CI-001 (Exact Flutter Pin):** Pinned `environment.flutter: "3.47.9"` (Dart `3.13.7`) in `pubspec.yaml` because `subosito/flutter-action@v2` with `flutter-version-file: pubspec.yaml` requires a fixed version string and `enough_mail: ^3.0.0` requires Dart `>=3.11.5`. Android `minSdk` is `24` for `flutter_secure_storage: ^11.2.0`.
 - **CI-002 (macOS Minute Conservation):** Restricted `ios-build` (`macos-latest`) to pushes on `main` and `workflow_dispatch`, while running `verify`, `privacy-guard`, and `secrets-scan` on every push and pull request.
 - **CI-003 (Weekly Dependency Updates):** Added `.github/dependabot.yml` covering `pub` and `github-actions` on a weekly cadence.
+
+### Step 2 — Local, Read-Only IMAP Module
+- **S2-001 (`enough_mail` Read-Only Enforcement):** Used `enough_mail` `ImapClient.examineMailbox` (sending `EXAMINE`, never `SELECT`) and `BODY.PEEK` for both header batches (`200` UIDs/batch) and explicit `fetchMessageBody` fallbacks (256 KB cap), verifying `mailbox.isReadWrite == false`.
+- **S2-002 (iCloud Username Fallback):** `ImapConfig.loginCandidates` tries the local username without the `@domain` first and falls back to the full email address if `AuthFailed` occurs, stripping all whitespace from app passwords while preserving dashes.
+- **S2-003 (`n:*` Quirk & `UIDVALIDITY` Safety):** `ImapReaderService.fetchNewHeaders` discards `lastSyncedUid` on `UIDVALIDITY` change, filters out `uid <= lastSyncedUid` from `UID SEARCH UID <last+1>:*` responses, and advances `SyncState` only after all batches succeed without cancellation.
+- **S2-004 (Hardware-Backed Credential Storage):** Added `SecureCredentialStore` (`flutter_secure_storage` v11 with RSA OAEP + AES-GCM on Android and `first_unlock_this_device` non-synchronizable iOS Keychain) and `FileLocalDataStore` persisting only `SyncState` and `SenderAggregate`, plus `wipeAll()`.

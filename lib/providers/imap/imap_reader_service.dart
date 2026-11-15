@@ -1,0 +1,720 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:enough_mail/enough_mail.dart';
+
+import '../../core/errors/app_exception.dart';
+import '../../core/models/email_message.dart';
+import '../../core/models/provider_capabilities.dart';
+import '../../core/models/provider_credentials.dart';
+import '../../core/models/sync_state.dart';
+import '../../data/local_sync_state_store.dart';
+import '../../data/sync_state_repository.dart';
+import '../email_provider.dart';
+import 'cancellation_token.dart';
+import 'html_to_text.dart';
+import 'imap_config.dart';
+import 'imap_fetch_result.dart';
+
+/// Factory creating an `enough_mail` [ImapClient] for a single IMAP session.
+typedef ImapClientFactory = ImapClient Function({
+  required Duration commandTimeout,
+});
+
+/// Callback receiving non-sensitive protocol audit lines (for example
+/// confirming `EXAMINE` rather than `SELECT`). Credentials are never logged.
+typedef ProtocolLogCallback = void Function(String line);
+
+/// Strictly read-only, 100% on-device IMAP reader implementing [EmailProvider].
+///
+/// Guarantees:
+/// - Opens mailboxes solely with `EXAMINE`, never `SELECT`.
+/// - Fetches headers and explicit body fallbacks solely with `BODY.PEEK`.
+/// - Exposes no write, flag-mutation, delete, move, append, or SMTP methods.
+/// - Never logs credentials, email addresses, subjects, or bodies.
+final class ImapReaderService implements EmailProvider {
+  /// Creates an [ImapReaderService].
+  ImapReaderService({
+    ImapConfig? config,
+    CredentialStore? credentialStore,
+    SyncStateRepository? syncStateRepository,
+    SenderAggregateStore? aggregateStore,
+    this.connectTimeout = const Duration(seconds: 15),
+    this.commandTimeout = const Duration(seconds: 30),
+    this.batchSize = 200,
+    this.defaultSinceDays = 30,
+    this.maxBodyBytes = 256 * 1024,
+    this.maxRetries = 2,
+    this.initialBackoff = const Duration(milliseconds: 250),
+    ImapClientFactory? clientFactory,
+    this.protocolLogger,
+    DateTime Function()? now,
+  })  : _activeConfig = config,
+        _credentialStore = credentialStore,
+        _syncStateRepository = syncStateRepository,
+        _aggregateStore = aggregateStore,
+        _clientFactory = clientFactory ?? _defaultClientFactory,
+        _now = now ?? DateTime.now;
+
+  static const String _headerFetchCriteria =
+      '(UID FLAGS BODY.PEEK[HEADER.FIELDS ('
+      'FROM SUBJECT DATE LIST-UNSUBSCRIBE '
+      'LIST-UNSUBSCRIBE-POST LIST-ID PRECEDENCE)])';
+
+  static const List<String> _imapMonths = <String>[
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
+  /// Connection establishment timeout.
+  final Duration connectTimeout;
+
+  /// Per-command socket read/write timeout.
+  final Duration commandTimeout;
+
+  /// Maximum UIDs requested per `UID FETCH` batch (200 by default).
+  final int batchSize;
+
+  /// Default lookback window in days when `lastSyncedUid == 0`.
+  final int defaultSinceDays;
+
+  /// Byte cap applied to explicit `fetchMessageBody` requests (256 KB).
+  final int maxBodyBytes;
+
+  /// Maximum retries for transient [NetworkError] or [TimeoutError] failures.
+  final int maxRetries;
+
+  /// Initial delay before exponential backoff retries.
+  final Duration initialBackoff;
+
+  /// Optional non-sensitive protocol logger (never receives credentials).
+  final ProtocolLogCallback? protocolLogger;
+
+  final CredentialStore? _credentialStore;
+  final SyncStateRepository? _syncStateRepository;
+  final SenderAggregateStore? _aggregateStore;
+  final ImapClientFactory _clientFactory;
+  final DateTime Function() _now;
+
+  ImapConfig? _activeConfig;
+  Future<void> _serialQueue = Future<void>.value();
+
+  static ImapClient _defaultClientFactory({required Duration commandTimeout}) {
+    return ImapClient(
+      defaultWriteTimeout: commandTimeout,
+      defaultResponseTimeout: commandTimeout,
+    );
+  }
+
+  @override
+  String get id => _activeConfig?.providerId ?? 'imap';
+
+  @override
+  String get displayName => switch (id) {
+        'gmail_imap' => 'Gmail',
+        'yahoo_imap' => 'Yahoo Mail',
+        'icloud_imap' => 'iCloud Mail',
+        _ => 'IMAP',
+      };
+
+  @override
+  ProviderCapabilities get capabilities => ProviderCapabilities(
+        supportsReadOnlyExamine: true,
+        supportsUidValidity: true,
+        supportsBodyPeekFallback: true,
+        requiresAppPassword: true,
+        defaultHost: _activeConfig?.host,
+        defaultPort: _activeConfig?.port ?? 993,
+        usesTls: _activeConfig?.useSsl ?? true,
+      );
+
+  @override
+  Future<void> connect(ProviderCredentials credentials) async {
+    final host = credentials.host ?? _activeConfig?.host;
+    if (host == null || host.isEmpty) {
+      throw const ProviderConnectionException(
+        'IMAP host is required before connecting.',
+      );
+    }
+    final nextConfig = ImapConfig(
+      host: host,
+      port: credentials.port,
+      useSsl: _activeConfig?.useSsl ?? true,
+      email: credentials.email,
+      appPassword: credentials.secret,
+      providerId: _activeConfig?.providerId ?? _inferProviderId(host),
+    );
+    await testConnection(configOverride: nextConfig);
+    _activeConfig = nextConfig;
+    await _credentialStore?.write(nextConfig.providerId, credentials);
+  }
+
+  @override
+  Future<void> disconnect() async {
+    _activeConfig = null;
+  }
+
+  @override
+  Future<HeaderSyncResult> listMessageHeaders({
+    String folder = 'INBOX',
+    int? sinceUid,
+    DateTime? sinceDate,
+    int? limit,
+    void Function(HeaderSyncProgress progress)? onProgress,
+  }) async {
+    final config = _requireConfig();
+    final stored = await _syncStateRepository?.load(config.providerId, folder);
+    final initialState = stored ??
+        SyncState(
+          providerId: config.providerId,
+          folder: folder,
+          uidValidity: 0,
+          lastSyncedUid: sinceUid ?? 0,
+          lastSyncedAt: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+        );
+    final sinceDays = sinceDate == null
+        ? defaultSinceDays
+        : _now().toUtc().difference(sinceDate.toUtc()).inDays.clamp(1, 3650);
+
+    final result = await fetchNewHeaders(
+      initialState,
+      sinceDays: sinceDays,
+      onProgress: onProgress,
+    );
+    await _syncStateRepository?.save(result.syncState);
+
+    final headers = result.messages
+        .take(limit ?? result.messages.length)
+        .map((message) => message.toMessageHeader(folder: folder))
+        .toList(growable: false);
+
+    return HeaderSyncResult(
+      headers: headers,
+      uidValidity: result.syncState.uidValidity,
+      lastUid: result.syncState.lastSyncedUid,
+      hasMore: limit != null && result.messages.length > limit,
+    );
+  }
+
+  /// Verifies connectivity, login, and read-only `EXAMINE INBOX` access.
+  ///
+  /// For iCloud (`imap.mail.me.com`), attempts the local username without
+  /// domain first and falls back to the full email address on auth failure.
+  Future<void> testConnection({ImapConfig? configOverride}) {
+    final config = configOverride ?? _requireConfig();
+    return _runExclusive(() {
+      return _withSession(
+        config,
+        (client) async {
+          final box = await _examineFolder(client, 'INBOX');
+          if (box.isReadWrite) {
+            throw const ServerRejected(
+              serverMessage: 'Mailbox opened read-write instead of read-only.',
+            );
+          }
+        },
+      );
+    });
+  }
+
+  /// Fetches headers newer than [state] using read-only `EXAMINE` and
+  /// `BODY.PEEK`.
+  ///
+  /// - Discards [state.lastSyncedUid] and performs a full resync when
+  ///   `UIDVALIDITY` changes.
+  /// - Filters out UIDs `<= lastSyncedUid` to handle the IMAP `n:*` quirk.
+  /// - Returns the new [SyncState] only after all batches succeed.
+  Future<ImapFetchResult> fetchNewHeaders(
+    SyncState state, {
+    ImapConfig? configOverride,
+    CancellationToken? cancellationToken,
+    int? sinceDays,
+    void Function(HeaderSyncProgress progress)? onProgress,
+  }) {
+    final config = configOverride ?? _requireConfig();
+    return _runExclusive(() {
+      return _withBackoff(
+        cancellationToken: cancellationToken,
+        operation: () {
+          return _withSession(
+            config,
+            (client) async {
+              cancellationToken?.throwIfCancelled();
+              final examined = await _examineFolder(client, state.folder);
+              if (examined.isReadWrite) {
+                throw const ServerRejected(
+                  serverMessage:
+                      'Mailbox opened read-write instead of read-only.',
+                );
+              }
+
+              final remoteUidValidity = examined.uidValidity ?? 0;
+              final uidValidityChanged = state.uidValidity != 0 &&
+                  remoteUidValidity != 0 &&
+                  remoteUidValidity != state.uidValidity;
+              final effectiveLastUid =
+                  uidValidityChanged ? 0 : state.lastSyncedUid;
+
+              final searchCriteria = effectiveLastUid == 0
+                  ? 'SINCE ${_formatImapDate(sinceDays ?? defaultSinceDays)}'
+                  : 'UID ${effectiveLastUid + 1}:*';
+
+              _logProtocol('C: UID SEARCH $searchCriteria');
+              final searchResult = await _runCommand(
+                () => client.uidSearchMessages(
+                  searchCriteria: searchCriteria,
+                  responseTimeout: commandTimeout,
+                ),
+              );
+
+              final sequence = searchResult.matchingSequence;
+              final matchedUids = (sequence == null || sequence.isEmpty)
+                  ? <int>[]
+                  : sequence.toList();
+              final pendingUids = matchedUids
+                  .where((uid) => uid > effectiveLastUid)
+                  .toSet()
+                  .toList()
+                ..sort();
+
+              final messages = <EmailMessage>[];
+              for (var offset = 0;
+                  offset < pendingUids.length;
+                  offset += batchSize) {
+                cancellationToken?.throwIfCancelled();
+                final end = (offset + batchSize).clamp(0, pendingUids.length);
+                final batch = pendingUids.sublist(offset, end);
+                final fetchSeq = MessageSequence.fromIds(batch, isUid: true);
+
+                _logProtocol(
+                  'C: UID FETCH ${batch.first}:${batch.last} '
+                  '$_headerFetchCriteria',
+                );
+                final fetchResult = await _runCommand(
+                  () => client.uidFetchMessages(
+                    fetchSeq,
+                    _headerFetchCriteria,
+                    responseTimeout: commandTimeout,
+                  ),
+                );
+                for (final mime in fetchResult.messages) {
+                  final parsed = _toEmailMessage(mime);
+                  if (parsed != null && parsed.uid > effectiveLastUid) {
+                    messages.add(parsed);
+                  }
+                }
+                onProgress?.call(
+                  HeaderSyncProgress(
+                    folder: state.folder,
+                    fetchedCount: messages.length,
+                    totalEstimated: pendingUids.length,
+                  ),
+                );
+              }
+
+              cancellationToken?.throwIfCancelled();
+              messages.sort((a, b) => a.uid.compareTo(b.uid));
+
+              var highestUid = effectiveLastUid;
+              for (final uid in pendingUids) {
+                if (uid > highestUid) {
+                  highestUid = uid;
+                }
+              }
+
+              final nextState = state.copyWith(
+                uidValidity: remoteUidValidity != 0
+                    ? remoteUidValidity
+                    : state.uidValidity,
+                lastSyncedUid: highestUid,
+                lastSyncedAt: _now().toUtc(),
+              );
+              return ImapFetchResult(
+                messages: List<EmailMessage>.unmodifiable(messages),
+                syncState: nextState,
+              );
+            },
+          );
+        },
+      );
+    });
+  }
+
+  /// Explicitly fetches a single message body in read-only mode (`BODY.PEEK`).
+  ///
+  /// Caps transfer size at [maxBodyBytes], prefers `text/plain`, and converts
+  /// `text/html` to plain text when no plain-text part exists. Never sets
+  /// `\Seen`.
+  Future<String?> fetchMessageBody(
+    int uid, {
+    String folder = 'INBOX',
+    ImapConfig? configOverride,
+  }) {
+    final config = configOverride ?? _requireConfig();
+    return _runExclusive(() {
+      return _withBackoff(
+        operation: () {
+          return _withSession(
+            config,
+            (client) async {
+              final examined = await _examineFolder(client, folder);
+              if (examined.isReadWrite) {
+                throw const ServerRejected(
+                  serverMessage:
+                      'Mailbox opened read-write instead of read-only.',
+                );
+              }
+              final criteria =
+                  '(UID FLAGS BODY.PEEK[HEADER.FIELDS ('
+                  'CONTENT-TYPE CONTENT-TRANSFER-ENCODING MIME-VERSION)] '
+                  'BODY.PEEK[TEXT]<0.$maxBodyBytes>)';
+              _logProtocol('C: UID FETCH $uid $criteria');
+              final result = await _runCommand(
+                () => client.uidFetchMessage(
+                  uid,
+                  criteria,
+                  responseTimeout: commandTimeout,
+                ),
+              );
+              if (result.messages.isEmpty) {
+                return null;
+              }
+              return _extractPlainTextBody(result.messages.first);
+            },
+          );
+        },
+      );
+    });
+  }
+
+  /// Removes stored credentials, sync state, and sender aggregates on-device.
+  Future<void> wipeAll() async {
+    _activeConfig = null;
+    await _credentialStore?.clearAll();
+    await _syncStateRepository?.clearAll();
+    await _aggregateStore?.clearAll();
+  }
+
+  ImapConfig _requireConfig() {
+    final config = _activeConfig;
+    if (config == null) {
+      throw const ProviderConnectionException(
+        'IMAP service is not configured. Call connect() or pass config.',
+      );
+    }
+    return config;
+  }
+
+  Future<T> _runExclusive<T>(Future<T> Function() action) {
+    final completer = Completer<T>();
+    _serialQueue = _serialQueue.catchError((Object _) {}).then((_) async {
+      try {
+        completer.complete(await action());
+      } on Object catch (error, stackTrace) {
+        completer.completeError(error, stackTrace);
+      }
+    });
+    return completer.future;
+  }
+
+  Future<T> _withBackoff<T>({
+    required Future<T> Function() operation,
+    CancellationToken? cancellationToken,
+  }) async {
+    var attempt = 0;
+    var delay = initialBackoff;
+    while (true) {
+      cancellationToken?.throwIfCancelled();
+      try {
+        return await operation();
+      } on NetworkError {
+        if (attempt >= maxRetries) {
+          rethrow;
+        }
+      } on TimeoutError {
+        if (attempt >= maxRetries) {
+          rethrow;
+        }
+      }
+      attempt++;
+      cancellationToken?.throwIfCancelled();
+      await Future<void>.delayed(delay);
+      delay *= 2;
+    }
+  }
+
+  Future<T> _withSession<T>(
+    ImapConfig config,
+    Future<T> Function(ImapClient client) action,
+  ) async {
+    final candidates = config.loginCandidates;
+    for (var i = 0; i < candidates.length; i++) {
+      final username = candidates[i];
+      final hasNext = i < candidates.length - 1;
+      final client = _clientFactory(commandTimeout: commandTimeout);
+      try {
+        _logProtocol('C: CONNECT ${config.host}:${config.port} '
+            '(ssl=${config.useSsl})');
+        await _connectClient(client, config);
+        _logProtocol('C: LOGIN <redacted>');
+        await _loginClient(client, username, config.appPassword);
+        return await action(client);
+      } on AuthFailed {
+        if (hasNext) {
+          continue;
+        }
+        rethrow;
+      } finally {
+        await _safeClose(client);
+      }
+    }
+    throw const AuthFailed(serverMessage: 'No login candidates succeeded.');
+  }
+
+  Future<void> _connectClient(ImapClient client, ImapConfig config) async {
+    try {
+      await client
+          .connectToServer(
+            config.host,
+            config.port,
+            isSecure: config.useSsl,
+            timeout: connectTimeout,
+          )
+          .timeout(connectTimeout);
+    } on TimeoutException {
+      throw TimeoutError(
+        'Timed out connecting to ${config.host}:${config.port}.',
+        duration: connectTimeout,
+      );
+    } on TlsException catch (error) {
+      throw TlsError(
+        'TLS handshake failed for ${config.host}:${config.port}.',
+        cause: error,
+      );
+    } on SocketException catch (error) {
+      throw NetworkError(
+        'Network error connecting to ${config.host}:${config.port}.',
+        cause: error,
+      );
+    } on ImapException catch (error) {
+      throw ServerRejected(
+        serverMessage: error.message ?? 'Connection rejected.',
+      );
+    } on Object catch (error) {
+      throw NetworkError(
+        'Unexpected connection error for ${config.host}:${config.port}.',
+        cause: error,
+      );
+    }
+  }
+
+  Future<void> _loginClient(
+    ImapClient client,
+    String username,
+    String appPassword,
+  ) async {
+    try {
+      await client.login(username, appPassword).timeout(commandTimeout);
+    } on TimeoutException {
+      throw TimeoutError('IMAP LOGIN timed out.', duration: commandTimeout);
+    } on TlsException catch (error) {
+      throw TlsError('TLS error during IMAP LOGIN.', cause: error);
+    } on SocketException catch (error) {
+      throw NetworkError('Network error during IMAP LOGIN.', cause: error);
+    } on ImapException catch (error) {
+      final serverMsg = error.message ?? 'LOGIN rejected.';
+      if (_looksLikeAuthFailure(serverMsg)) {
+        throw AuthFailed(serverMessage: serverMsg);
+      }
+      throw ServerRejected(serverMessage: serverMsg);
+    } on Object catch (error) {
+      throw NetworkError('Connection lost during IMAP LOGIN.', cause: error);
+    }
+  }
+
+  Future<Mailbox> _examineFolder(ImapClient client, String folder) async {
+    final box = Mailbox(
+      encodedName: folder,
+      encodedPath: folder,
+      flags: <MailboxFlag>[],
+      pathSeparator: '/',
+    );
+    _logProtocol('C: EXAMINE $folder');
+    final examined = await _runCommand(
+      () => client.examineMailbox(box),
+    );
+    _logProtocol(
+      'S: OK EXAMINE $folder uidValidity=${examined.uidValidity ?? 0} '
+      'readOnly=${!examined.isReadWrite}',
+    );
+    return examined;
+  }
+
+  Future<T> _runCommand<T>(Future<T> Function() command) async {
+    try {
+      return await command().timeout(commandTimeout);
+    } on TimeoutException {
+      throw TimeoutError('IMAP command timed out.', duration: commandTimeout);
+    } on TlsException catch (error) {
+      throw TlsError('TLS error during IMAP command.', cause: error);
+    } on SocketException catch (error) {
+      throw NetworkError('Network error during IMAP command.', cause: error);
+    } on ImapException catch (error) {
+      throw ServerRejected(
+        serverMessage: error.message ?? 'IMAP command rejected.',
+      );
+    } on Object catch (error) {
+      throw NetworkError(
+        'Connection dropped during IMAP command.',
+        cause: error,
+      );
+    }
+  }
+
+  Future<void> _safeClose(ImapClient client) async {
+    try {
+      if (client.isLoggedIn) {
+        _logProtocol('C: LOGOUT');
+        await client.logout().timeout(const Duration(seconds: 3));
+      }
+    } on Object catch (_) {
+      // Best-effort LOGOUT before tearing down socket.
+    } finally {
+      try {
+        await client.disconnect();
+      } on Object catch (_) {
+        // Socket already closed.
+      }
+    }
+  }
+
+  String _formatImapDate(int daysAgo) {
+    final cutoff = _now().toUtc().subtract(Duration(days: daysAgo));
+    final day = cutoff.day.toString().padLeft(2, '0');
+    final month = _imapMonths[cutoff.month - 1];
+    final year = cutoff.year;
+    return '$day-$month-$year';
+  }
+
+  EmailMessage? _toEmailMessage(MimeMessage mime) {
+    final uid = mime.uid;
+    if (uid == null) {
+      return null;
+    }
+
+    final headerMap = <String, String>{};
+    for (final header in mime.headers ?? const <Header>[]) {
+      final key = header.name.toLowerCase();
+      final unfolded = _unfoldHeader(header.value ?? '');
+      final decoded = MailCodec.decodeHeader(unfolded) ?? unfolded;
+      headerMap[key] = decoded.trim();
+    }
+
+    final fromAddresses = mime.from;
+    var fromEmail = '';
+    String? displayName;
+    if (fromAddresses != null && fromAddresses.isNotEmpty) {
+      fromEmail = fromAddresses.first.email.trim();
+      final name = fromAddresses.first.personalName?.trim();
+      displayName = (name == null || name.isEmpty) ? null : name;
+    } else {
+      fromEmail = _fallbackAddress(headerMap['from'] ?? '');
+    }
+
+    final decodedSubject = mime.decodeSubject()?.trim();
+    final subject = (decodedSubject != null && decodedSubject.isNotEmpty)
+        ? decodedSubject
+        : (headerMap['subject'] ?? '');
+
+    final date = mime.decodeDate()?.toUtc() ??
+        DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+
+    return EmailMessage(
+      uid: uid,
+      from: fromEmail,
+      fromDisplayName: displayName,
+      subject: subject,
+      date: date,
+      headers: headerMap,
+    );
+  }
+
+  String? _extractPlainTextBody(MimeMessage mime) {
+    final plain = mime.decodeTextPlainPart();
+    if (plain != null && plain.trim().isNotEmpty) {
+      return _capText(plain);
+    }
+
+    final html = mime.decodeTextHtmlPart();
+    if (html != null && html.trim().isNotEmpty) {
+      final converted = htmlToPlainText(html);
+      return converted.isEmpty ? null : _capText(converted);
+    }
+
+    final raw = mime.decodeContentText();
+    if (raw == null || raw.trim().isEmpty) {
+      return null;
+    }
+    final looksLikeHtml = RegExp(
+      r'<(html|body|div|p|br|table|a)\b',
+      caseSensitive: false,
+    ).hasMatch(raw);
+    final result = looksLikeHtml ? htmlToPlainText(raw) : raw.trim();
+    return result.isEmpty ? null : _capText(result);
+  }
+
+  String _capText(String text) {
+    if (text.length <= maxBodyBytes) {
+      return text;
+    }
+    return text.substring(0, maxBodyBytes);
+  }
+
+  static String _unfoldHeader(String value) =>
+      value.replaceAll(RegExp(r'\r?\n[ \t]+'), ' ');
+
+  static String _fallbackAddress(String raw) {
+    final match = RegExp(r'<([^<>@\s]+@[^<>@\s]+)>').firstMatch(raw);
+    if (match != null) {
+      return match.group(1)!.trim();
+    }
+    return raw.trim();
+  }
+
+  static bool _looksLikeAuthFailure(String message) {
+    final lower = message.toLowerCase();
+    return lower.contains('[authenticationfailed]') ||
+        lower.contains('authentication failed') ||
+        lower.contains('invalid credentials') ||
+        lower.contains('bad username or password') ||
+        lower.startsWith('no ');
+  }
+
+  static String _inferProviderId(String host) {
+    final lower = host.toLowerCase();
+    if (lower.contains('gmail')) {
+      return 'gmail_imap';
+    }
+    if (lower.contains('yahoo')) {
+      return 'yahoo_imap';
+    }
+    if (lower.contains('mail.me.com') || lower.contains('icloud')) {
+      return 'icloud_imap';
+    }
+    return 'custom_imap';
+  }
+
+  void _logProtocol(String line) {
+    protocolLogger?.call(line);
+  }
+}
