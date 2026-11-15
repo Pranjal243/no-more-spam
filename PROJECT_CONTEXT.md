@@ -18,10 +18,10 @@ InboxReset is a privacy-first iOS and Android app (Flutter/Dart) that connects d
   - `lib/core/`: Domain models (`MessageHeader`, `ProviderCapabilities`, `ProviderCredentials`, `SyncState`), typed errors, and Material 3 light/dark `AppTheme`.
   - `lib/providers/`: `EmailProvider` contract, `ProviderPreset` definitions (`imap.gmail.com`, `imap.mail.yahoo.com`, `imap.mail.me.com`, port 993 TLS), `ProviderRegistry`, and extensible stubs.
   - `lib/analysis/`: Isolate-ready local classification contracts (`SenderCategory`, `HeaderAnalyzer`) operating strictly on `MessageHeader`.
-  - `lib/onboarding/`: Guided one-time app-password onboarding descriptors.
-  - `lib/data/`: Repository contracts (`SyncStateRepository`, `CredentialStore`).
-  - `lib/ui/`: Accessible Material 3 UI shell (`Connect`, `Review`, `Finish` tabs) with ARB localization (`lib/l10n/`).
-- **Planned Packages (deferred to later steps):** `enough_mail` for IMAP/MIME parsing, `flutter_secure_storage` for credentials, and StoreKit / Google Play Billing IAPs.
+  - `lib/onboarding/`: Data-driven provider setup guides (`assets/guides/provider_guides.json`), strict schema validator, zero-identifier remote refresh, domain matcher, `(guideId, stepIndex)` progress store, in-app browser launcher, and IMAP connection tester.
+  - `lib/data/`: Repository contracts (`SyncStateRepository`, `CredentialStore`, `SecureCredentialStore`, `FileLocalDataStore`).
+  - `lib/ui/`: Accessible Material 3 UI (`Connect` tab with `ProviderTilesScreen` and `GuideWizardScreen`, `Review`, and `Finish` tab with `FinishCleanupTile`) and ARB localization (`lib/l10n/`).
+- **Packages in Use:** `enough_mail` for read-only IMAP/MIME parsing, `flutter_secure_storage` for hardware-backed credentials, `url_launcher` for in-app browser tabs, and `path_provider` for app-private storage (StoreKit / Google Play Billing IAPs deferred to Step 9).
 
 ## Continuous Integration (GitHub Actions)
 
@@ -94,3 +94,9 @@ CI runs automatically on every `push` (all branches), every `pull_request`, and 
 - **S2-002 (iCloud Username Fallback):** `ImapConfig.loginCandidates` tries the local username without the `@domain` first and falls back to the full email address if `AuthFailed` occurs, stripping all whitespace from app passwords while preserving dashes.
 - **S2-003 (`n:*` Quirk & `UIDVALIDITY` Safety):** `ImapReaderService.fetchNewHeaders` discards `lastSyncedUid` on `UIDVALIDITY` change, filters out `uid <= lastSyncedUid` from `UID SEARCH UID <last+1>:*` responses, and advances `SyncState` only after all batches succeed without cancellation.
 - **S2-004 (Hardware-Backed Credential Storage):** Added `SecureCredentialStore` (`flutter_secure_storage` v11 with RSA OAEP + AES-GCM on Android and `first_unlock_this_device` non-synchronizable iOS Keychain) and `FileLocalDataStore` persisting only `SyncState` and `SenderAggregate`, plus `wipeAll()`.
+
+### Step 3 — One-Time Setup Wizard
+- **S3-001 (Data-Driven Guides & Strict Schema Validation):** Bundled all Gmail, Yahoo, and iCloud setup copy, IMAP presets, troubleshooting tips, `lastVerified` dates, and revocation deep links in `assets/guides/provider_guides.json` (`GuideRepository` + `ProviderGuideCatalog`). Optional static HTTPS refresh sends zero cookies, user-agent, query parameters, or user identifiers (`ZeroIdentityHttpGuideFetcher`) and falls back silently to the bundled asset on network or schema errors (`GuideSchemaException`).
+- **S3-002 (Guided Screens & Domain Auto-Detection):** Implemented `ProviderTilesScreen` (auto-matching `gmail.com`/`googlemail.com`, `yahoo.*`/`ymail.com`, and `icloud.com`/`me.com`/`mac.com` via `ProviderDomainMatcher`, disabled "More coming soon" tile, and "Why do I need this?" plain-language sheet), one-step-per-screen `GuideWizardScreen` (`Step N of M`, `info`/`openUrl`/`troubleshoot`/`input`, `Back`/`Done, next`), and `FinishCleanupTile` reusing the same per-provider revocation deep links.
+- **S3-003 (Zero-Secret Progress Persistence & Clipboard Hygiene):** `FileWizardProgressStore` persists only `{guideId, stepIndex}` so users returning from an in-app browser tab or app kill resume on the exact step. Password paste strips whitespace while preserving dashes (`ImapConfig.normalizeAppPassword`), immediately offers a one-tap clipboard clear, writes credentials only to `CredentialStore` after a passing `testConnection()`, and maps typed IMAP exceptions to friendly localized copy (`ImapErrorMapper`).
+- **S3-004 (Android Queries & Accessibility):** Added HTTPS `<queries>` (`VIEW` + `CustomTabsService`) in `AndroidManifest.xml` for Android 11+ `LaunchMode.inAppBrowserView`, with Material 3 light/dark themes, semantics labels, `>= 48dp` tap targets, and ARB localization (`lib/l10n/`).

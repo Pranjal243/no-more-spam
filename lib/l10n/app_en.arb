@@ -18,11 +18,11 @@
   },
   "connectPlaceholderTitle": "Connect a Mailbox",
   "@connectPlaceholderTitle": {
-    "description": "Heading on the Connect placeholder screen."
+    "description": "Heading on the Connect screen."
   },
-  "connectPlaceholderBody": "Read-only IMAP setup for Gmail, Yahoo, and iCloud will appear here. All credentials stay in device secure storage.",
+  "connectPlaceholderBody": "Pick your email provider or enter your email address below. All credentials stay in device secure storage.",
   "@connectPlaceholderBody": {
-    "description": "Body description on the Connect placeholder screen."
+    "description": "Body description on the Connect screen."
   },
   "reviewPlaceholderTitle": "Review Senders",
   "@reviewPlaceholderTitle": {
@@ -34,14 +34,238 @@
   },
   "finishPlaceholderTitle": "Finish & Clean Up",
   "@finishPlaceholderTitle": {
-    "description": "Heading on the Finish placeholder screen."
+    "description": "Heading on the Finish screen."
   },
   "finishPlaceholderBody": "Remove your provider app password and wipe local app data when you are done.",
   "@finishPlaceholderBody": {
-    "description": "Body description on the Finish placeholder screen."
+    "description": "Body description on the Finish screen."
   },
   "privacyBadgeLabel": "100% On-Device & Read-Only",
   "@privacyBadgeLabel": {
     "description": "Short privacy reassurance banner label."
+  },
+  "connectEmailLabel": "Email address (optional)",
+  "@connectEmailLabel": {
+    "description": "Label for optional email field on provider tiles screen."
+  },
+  "connectEmailHint": "name@example.com",
+  "@connectEmailHint": {
+    "description": "Placeholder text for optional email field."
+  },
+  "connectMatchedProviderHint": "Detected {providerName} from your email domain.",
+  "@connectMatchedProviderHint": {
+    "description": "Helper label shown when a domain matches a provider.",
+    "placeholders": {
+      "providerName": {
+        "type": "String"
+      }
+    }
+  },
+  "connectWhyNeedThisLabel": "Why do I need this?",
+  "@connectWhyNeedThisLabel": {
+    "description": "Button label opening the plain-language privacy bottom sheet."
+  },
+  "connectPrivacySheetTitle": "Why use an app password?",
+  "@connectPrivacySheetTitle": {
+    "description": "Title inside the Why do I need this bottom sheet."
+  },
+  "connectPrivacySheetBody1": "An app password is a separate, revocable passcode just for InboxReset. You never share your main email password.",
+  "@connectPrivacySheetBody1": {
+    "description": "First paragraph inside the Why do I need this bottom sheet."
+  },
+  "connectPrivacySheetBody2": "InboxReset connects straight from your phone using read-only IMAP (EXAMINE and BODY.PEEK). It never marks mail as read, deletes messages, or sends mail.",
+  "@connectPrivacySheetBody2": {
+    "description": "Second paragraph inside the Why do I need this bottom sheet."
+  },
+  "connectPrivacySheetBody3": "Your app password stays inside your device Keychain or Keystore, is never uploaded or logged, and can be revoked on your provider's security page anytime.",
+  "@connectPrivacySheetBody3": {
+    "description": "Third paragraph inside the Why do I need this bottom sheet."
+  },
+  "connectPrivacySheetClose": "Got it",
+  "@connectPrivacySheetClose": {
+    "description": "Close button inside the Why do I need this bottom sheet."
+  },
+  "connectMoreComingSoonTitle": "More coming soon",
+  "@connectMoreComingSoonTitle": {
+    "description": "Title for disabled future providers tile."
+  },
+  "connectMoreComingSoonSubtitle": "Outlook, Custom IMAP & Fastmail support planned",
+  "@connectMoreComingSoonSubtitle": {
+    "description": "Subtitle for disabled future providers tile."
+  },
+  "connectStartSetupButton": "Start setup",
+  "@connectStartSetupButton": {
+    "description": "Primary CTA button on provider tiles screen."
+  },
+  "connectSelectProviderPrompt": "Choose a provider above to begin.",
+  "@connectSelectProviderPrompt": {
+    "description": "Hint shown when no provider tile is selected yet."
+  },
+  "wizardStepCounter": "Step {current} of {total}",
+  "@wizardStepCounter": {
+    "description": "Step progress indicator label.",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "wizardBackLabel": "Back",
+  "@wizardBackLabel": {
+    "description": "Back navigation button label in setup wizard."
+  },
+  "wizardDoneNextLabel": "Done, next",
+  "@wizardDoneNextLabel": {
+    "description": "Next step button label in setup wizard."
+  },
+  "wizardOpenBrowserFailed": "Could not open the browser tab. Please open the provider security page manually.",
+  "@wizardOpenBrowserFailed": {
+    "description": "Message shown when launching an in-app browser tab fails."
+  },
+  "wizardInputEmailLabel": "Email address",
+  "@wizardInputEmailLabel": {
+    "description": "Email field label on final wizard input step."
+  },
+  "wizardInputEmailHint": "you@example.com",
+  "@wizardInputEmailHint": {
+    "description": "Email field hint on final wizard input step."
+  },
+  "wizardInputEmailRequired": "Enter your email address before testing.",
+  "@wizardInputEmailRequired": {
+    "description": "Validation error when email is empty or missing @."
+  },
+  "wizardInputPasswordLabel": "App password",
+  "@wizardInputPasswordLabel": {
+    "description": "App password field label on final wizard input step."
+  },
+  "wizardInputPasswordHint": "Paste generated app password",
+  "@wizardInputPasswordHint": {
+    "description": "App password field hint on final wizard input step."
+  },
+  "wizardInputPasswordRequired": "Paste or enter your app password before testing.",
+  "@wizardInputPasswordRequired": {
+    "description": "Validation error when app password is empty."
+  },
+  "wizardPasteLabel": "Paste",
+  "@wizardPasteLabel": {
+    "description": "Paste button label for app password field."
+  },
+  "wizardPasteEmptyNotice": "Clipboard does not contain any text to paste.",
+  "@wizardPasteEmptyNotice": {
+    "description": "Message when clipboard is empty on Paste."
+  },
+  "wizardShowPasswordLabel": "Show password",
+  "@wizardShowPasswordLabel": {
+    "description": "Semantic label to reveal obscured password."
+  },
+  "wizardHidePasswordLabel": "Hide password",
+  "@wizardHidePasswordLabel": {
+    "description": "Semantic label to obscure password."
+  },
+  "wizardClearClipboardPrompt": "Your app password was pasted from the clipboard.",
+  "@wizardClearClipboardPrompt": {
+    "description": "Prompt offering to clear the clipboard after pasting."
+  },
+  "wizardClearClipboardButton": "Clear clipboard",
+  "@wizardClearClipboardButton": {
+    "description": "Button label to clear clipboard contents."
+  },
+  "wizardClipboardCleared": "Clipboard cleared.",
+  "@wizardClipboardCleared": {
+    "description": "Confirmation message after clearing clipboard."
+  },
+  "wizardTestConnectionLabel": "Test connection",
+  "@wizardTestConnectionLabel": {
+    "description": "Primary button label to verify IMAP connection."
+  },
+  "wizardTestingConnectionLabel": "Testing connection…",
+  "@wizardTestingConnectionLabel": {
+    "description": "Loading button label while IMAP connection is tested."
+  },
+  "wizardSuccessTitle": "Connected to {providerName}",
+  "@wizardSuccessTitle": {
+    "description": "Heading shown when IMAP connection succeeds.",
+    "placeholders": {
+      "providerName": {
+        "type": "String"
+      }
+    }
+  },
+  "wizardSuccessBody": "Read-only IMAP verified. Your app password is stored securely on this device only.",
+  "@wizardSuccessBody": {
+    "description": "Body shown after successful IMAP connection test."
+  },
+  "wizardGoToReviewLabel": "Continue to Review",
+  "@wizardGoToReviewLabel": {
+    "description": "Button label taking user to Review tab after connecting."
+  },
+  "errorAuthFailedGeneral": "Sign-in was rejected. Make sure you pasted a newly generated app password (not your main account password) and that two-factor authentication is enabled.",
+  "@errorAuthFailedGeneral": {
+    "description": "Friendly auth failure message for Gmail/Yahoo/other providers."
+  },
+  "errorAuthFailedIcloud": "Apple rejected sign-in after trying both your iCloud username and full address. Check that two-factor authentication is on and that your app-specific password keeps its dashes.",
+  "@errorAuthFailedIcloud": {
+    "description": "Friendly auth failure message tailored for iCloud."
+  },
+  "errorNetwork": "Could not reach {host}. Check your Wi-Fi or cellular connection and try again.",
+  "@errorNetwork": {
+    "description": "Friendly network error message.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "errorTimeout": "The mail server took too long to respond. Check your connection or VPN and try again.",
+  "@errorTimeout": {
+    "description": "Friendly timeout error message."
+  },
+  "errorTls": "Could not verify a secure encrypted connection to the mail server. Check your device date/time or network proxy.",
+  "@errorTls": {
+    "description": "Friendly TLS error message."
+  },
+  "errorServerRejected": "The mail server refused read-only mailbox access. Check that IMAP access is turned on in your provider settings, then try again.",
+  "@errorServerRejected": {
+    "description": "Friendly server rejection error message."
+  },
+  "errorConnectionMissingHost": "Missing mail server configuration for this provider. Please re-select your provider.",
+  "@errorConnectionMissingHost": {
+    "description": "Friendly error when IMAP host configuration is missing."
+  },
+  "errorGeneric": "Something went wrong while testing your connection. Please double-check your details and try again.",
+  "@errorGeneric": {
+    "description": "Fallback error message for unexpected connection failures."
+  },
+  "finishRevokeSectionTitle": "Revoke your app password",
+  "@finishRevokeSectionTitle": {
+    "description": "Heading for FinishCleanupTile section."
+  },
+  "finishProviderPickerLabel": "Provider guide",
+  "@finishProviderPickerLabel": {
+    "description": "Label for selecting provider cleanup instructions."
+  },
+  "finishLastVerified": "Guide verified {date}",
+  "@finishLastVerified": {
+    "description": "Metadata showing when the guide links were verified.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "finishWipeButtonLabel": "Wipe local credentials & data",
+  "@finishWipeButtonLabel": {
+    "description": "Button label to clear stored credentials and local sync data."
+  },
+  "finishWipeSuccessMessage": "All local credentials and cached data were removed from this device.",
+  "@finishWipeSuccessMessage": {
+    "description": "Confirmation message after local wipe completes."
+  },
+  "guideLoadErrorFallback": "Showing built-in offline guides.",
+  "@guideLoadErrorFallback": {
+    "description": "Notice when guides loaded from bundled copy."
   }
 }

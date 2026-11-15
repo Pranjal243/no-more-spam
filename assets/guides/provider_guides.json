@@ -1,0 +1,256 @@
+{
+  "schemaVersion": 1,
+  "providers": [
+    {
+      "id": "gmail_imap",
+      "displayName": "Gmail",
+      "icon": "mail",
+      "supportedDomains": [
+        "gmail.com",
+        "googlemail.com"
+      ],
+      "appPasswordExample": "abcd efgh ijkl mnop",
+      "lastVerified": "2026-11-01",
+      "imapPreset": {
+        "host": "imap.gmail.com",
+        "port": 993,
+        "useSsl": true
+      },
+      "steps": [
+        {
+          "id": "gmail_2sv_check",
+          "type": "info",
+          "icon": "verified_user",
+          "title": "Confirm 2-Step Verification is enabled",
+          "body": "Google only shows App Passwords when 2-Step Verification is turned on for your Google Account. You never enter your regular Google password into InboxReset.",
+          "actionLabel": "Done, next"
+        },
+        {
+          "id": "gmail_open_app_passwords",
+          "type": "openUrl",
+          "icon": "open_in_browser",
+          "title": "Create a Gmail app password",
+          "body": "Tap below to open Google App Passwords in an in-app browser tab. Sign in if asked, enter \"InboxReset\" as the app name, and copy the 16-character password Google shows.",
+          "url": "https://myaccount.google.com/apppasswords",
+          "urlLabel": "Open Google App Passwords",
+          "actionLabel": "Done, next"
+        },
+        {
+          "id": "gmail_troubleshoot",
+          "type": "troubleshoot",
+          "icon": "help_outline",
+          "title": "Check common Gmail blockers",
+          "body": "If you didn't see the App Passwords option or want to double-check account settings before testing, expand a tip below.",
+          "actionLabel": "Done, next",
+          "troubleshootItems": [
+            {
+              "question": "App Passwords option is missing",
+              "answer": "Confirm 2-Step Verification is turned on in your Google Account Security page, then reopen myaccount.google.com/apppasswords."
+            },
+            {
+              "question": "Using a school or work Google Workspace account",
+              "answer": "Some organization admins disable app passwords or external IMAP access. Try a personal @gmail.com address if blocked."
+            },
+            {
+              "question": "Make sure IMAP is allowed",
+              "answer": "In Gmail web settings under Forwarding and POP/IMAP, verify IMAP access is not disabled."
+            }
+          ]
+        },
+        {
+          "id": "gmail_input",
+          "type": "input",
+          "icon": "vpn_key",
+          "title": "Paste your Gmail app password",
+          "body": "Paste the 16-character app password from Google. Spaces are removed automatically while keeping dashes intact, and it goes straight to device secure storage after testing.",
+          "actionLabel": "Test connection"
+        }
+      ],
+      "troubleshooting": [
+        {
+          "question": "Google didn't show App Passwords",
+          "answer": "Turn on 2-Step Verification first in Google Account Security, then reopen the App Passwords link."
+        },
+        {
+          "question": "Connection rejected",
+          "answer": "Confirm you pasted the generated 16-character app password rather than your main Google password."
+        }
+      ],
+      "cleanup": {
+        "title": "Remove your Gmail app password",
+        "url": "https://myaccount.google.com/apppasswords",
+        "urlLabel": "Open Google App Passwords",
+        "steps": [
+          "Open Google App Passwords using the button below.",
+          "Locate the entry labeled \"InboxReset\".",
+          "Tap the delete/revoke icon to disable the app password immediately."
+        ]
+      }
+    },
+    {
+      "id": "yahoo_imap",
+      "displayName": "Yahoo Mail",
+      "icon": "alternate_email",
+      "supportedDomains": [
+        "yahoo.*",
+        "ymail.com"
+      ],
+      "appPasswordExample": "abcd efgh ijkl mnop",
+      "lastVerified": "2026-11-01",
+      "imapPreset": {
+        "host": "imap.mail.yahoo.com",
+        "port": 993,
+        "useSsl": true
+      },
+      "steps": [
+        {
+          "id": "yahoo_security_intro",
+          "type": "info",
+          "icon": "security",
+          "title": "Prepare your Yahoo Account Security",
+          "body": "Yahoo requires a dedicated app password for third-party IMAP readers. InboxReset opens your mailbox read-only and never sees your main Yahoo login password.",
+          "actionLabel": "Done, next"
+        },
+        {
+          "id": "yahoo_open_security",
+          "type": "openUrl",
+          "icon": "open_in_browser",
+          "title": "Generate a Yahoo app password",
+          "body": "Open Yahoo Account Security in an in-app browser tab, scroll to \"Generate app password\" (or \"Manage app passwords\"), name it \"InboxReset\", and copy the code.",
+          "url": "https://login.yahoo.com/myaccount/security/",
+          "urlLabel": "Open Yahoo Account Security",
+          "actionLabel": "Done, next"
+        },
+        {
+          "id": "yahoo_troubleshoot",
+          "type": "troubleshoot",
+          "icon": "help_outline",
+          "title": "Yahoo app password tips",
+          "body": "Having trouble finding or using your Yahoo app password? Expand a check below.",
+          "actionLabel": "Done, next",
+          "troubleshootItems": [
+            {
+              "question": "Generate app password button is unavailable",
+              "answer": "Yahoo may temporarily pause new app passwords on newly created accounts or accounts without verified recovery info."
+            },
+            {
+              "question": "Signed in through AT&T, Sky, or BT?",
+              "answer": "Partner-hosted Yahoo domains use their own portal's mail-key generator rather than login.yahoo.com."
+            }
+          ]
+        },
+        {
+          "id": "yahoo_input",
+          "type": "input",
+          "icon": "vpn_key",
+          "title": "Paste your Yahoo app password",
+          "body": "Paste the generated Yahoo app password below. Spaces are trimmed automatically while preserving any dashes, and we will verify read-only IMAP login right on your device.",
+          "actionLabel": "Test connection"
+        }
+      ],
+      "troubleshooting": [
+        {
+          "question": "Can't find Generate app password",
+          "answer": "Check Yahoo Account Security under Other ways to sign in -> App passwords."
+        },
+        {
+          "question": "Authentication failed",
+          "answer": "Make sure you copied the newly generated app password and typed your full Yahoo or @ymail.com address."
+        }
+      ],
+      "cleanup": {
+        "title": "Remove your Yahoo app password",
+        "url": "https://login.yahoo.com/myaccount/security/",
+        "urlLabel": "Open Yahoo Account Security",
+        "steps": [
+          "Open Yahoo Account Security using the button below.",
+          "Scroll to \"Manage app passwords\".",
+          "Tap the delete icon next to \"InboxReset\" to revoke access."
+        ]
+      }
+    },
+    {
+      "id": "icloud_imap",
+      "displayName": "iCloud Mail",
+      "icon": "cloud_outlined",
+      "supportedDomains": [
+        "icloud.com",
+        "me.com",
+        "mac.com"
+      ],
+      "appPasswordExample": "abcd-efgh-ijkl-mnop",
+      "lastVerified": "2026-11-01",
+      "imapPreset": {
+        "host": "imap.mail.me.com",
+        "port": 993,
+        "useSsl": true
+      },
+      "steps": [
+        {
+          "id": "icloud_2fa_check",
+          "type": "info",
+          "icon": "verified_user",
+          "title": "Confirm two-factor authentication is on",
+          "body": "Apple requires two-factor authentication on your Apple Account before issuing an app-specific password. Keep the dashes when you copy it.",
+          "actionLabel": "Done, next"
+        },
+        {
+          "id": "icloud_open_apple_account",
+          "type": "openUrl",
+          "icon": "open_in_browser",
+          "title": "Create an Apple app-specific password",
+          "body": "Open Apple Account in an in-app browser tab, select \"Sign-In and Security\" -> \"App-Specific Passwords\", generate a password labeled \"InboxReset\", and copy it.",
+          "url": "https://account.apple.com/",
+          "urlLabel": "Open Apple Account",
+          "actionLabel": "Done, next"
+        },
+        {
+          "id": "icloud_troubleshoot",
+          "type": "troubleshoot",
+          "icon": "help_outline",
+          "title": "iCloud sign-in checks",
+          "body": "Apple IMAP has a few quirks. Expand any item below if you run into trouble.",
+          "actionLabel": "Done, next",
+          "troubleshootItems": [
+            {
+              "question": "Should I enter my short username or full email?",
+              "answer": "Enter your full @icloud.com, @me.com, or @mac.com address. InboxReset tries your username first and automatically falls back to your full address."
+            },
+            {
+              "question": "Keep the dashes in the password?",
+              "answer": "Yes. Paste the password exactly as Apple displays it (abcd-efgh-ijkl-mnop). InboxReset strips stray spaces while keeping dashes."
+            }
+          ]
+        },
+        {
+          "id": "icloud_input",
+          "type": "input",
+          "icon": "vpn_key",
+          "title": "Paste your iCloud app-specific password",
+          "body": "Paste the dashed app-specific password from Apple below. InboxReset verifies read-only IMAP access using Apple's username fallback and saves it straight to secure storage.",
+          "actionLabel": "Test connection"
+        }
+      ],
+      "troubleshooting": [
+        {
+          "question": "App-Specific Passwords option missing",
+          "answer": "Confirm two-factor authentication is active on your Apple Account under Sign-In and Security."
+        },
+        {
+          "question": "Authentication failed with @me.com or @mac.com",
+          "answer": "Try your primary @icloud.com address or verify the dashes in your app-specific password were preserved."
+        }
+      ],
+      "cleanup": {
+        "title": "Remove your iCloud app-specific password",
+        "url": "https://account.apple.com/",
+        "urlLabel": "Open Apple Account",
+        "steps": [
+          "Open Apple Account using the button below and sign in.",
+          "Go to \"Sign-In and Security\" -> \"App-Specific Passwords\".",
+          "Click the revoke button next to \"InboxReset\"."
+        ]
+      }
+    }
+  ]
+}

@@ -16,6 +16,8 @@ dependencies:
     sdk: flutter
   flutter_secure_storage: ^11.2.0
   intl: any
+  path_provider: ^2.1.6
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_lints: ^5.0.0
@@ -25,3 +27,5 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   generate: true
+  assets:
+    - assets/guides/provider_guides.json

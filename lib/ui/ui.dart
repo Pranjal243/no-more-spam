@@ -1,4 +1,9 @@
+export 'onboarding/guide_icon_mapper.dart';
+export 'onboarding/imap_error_mapper.dart';
 export 'screens/connect_screen.dart';
+export 'screens/finish_cleanup_tile.dart';
 export 'screens/finish_screen.dart';
+export 'screens/guide_wizard_screen.dart';
+export 'screens/provider_tiles_screen.dart';
 export 'screens/review_screen.dart';
 export 'shell/app_shell.dart';

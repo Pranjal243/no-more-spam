@@ -14,17 +14,7 @@ import 'app_localizations_en.dart';
 ///
 /// Applications need to include `AppLocalizations.delegate()` in their app's
 /// `localizationDelegates` list, and the locales they support in the app's
-/// `supportedLocales` list. For example:
-///
-/// ```dart
-/// import 'l10n/app_localizations.dart';
-///
-/// return MaterialApp(
-///   localizationsDelegates: AppLocalizations.localizationsDelegates,
-///   supportedLocales: AppLocalizations.supportedLocales,
-///   home: MyApplicationHome(),
-/// );
-/// ```
+/// `supportedLocales` list.
 abstract class AppLocalizations {
   AppLocalizations(String locale)
       : localeName = intl.Intl.canonicalizedLocale(locale.toString());
@@ -51,26 +41,65 @@ abstract class AppLocalizations {
   ];
 
   String get appTitle;
-
   String get navConnectLabel;
-
   String get navReviewLabel;
-
   String get navFinishLabel;
-
   String get connectPlaceholderTitle;
-
   String get connectPlaceholderBody;
-
   String get reviewPlaceholderTitle;
-
   String get reviewPlaceholderBody;
-
   String get finishPlaceholderTitle;
-
   String get finishPlaceholderBody;
-
   String get privacyBadgeLabel;
+  String get connectEmailLabel;
+  String get connectEmailHint;
+  String connectMatchedProviderHint(String providerName);
+  String get connectWhyNeedThisLabel;
+  String get connectPrivacySheetTitle;
+  String get connectPrivacySheetBody1;
+  String get connectPrivacySheetBody2;
+  String get connectPrivacySheetBody3;
+  String get connectPrivacySheetClose;
+  String get connectMoreComingSoonTitle;
+  String get connectMoreComingSoonSubtitle;
+  String get connectStartSetupButton;
+  String get connectSelectProviderPrompt;
+  String wizardStepCounter(int current, int total);
+  String get wizardBackLabel;
+  String get wizardDoneNextLabel;
+  String get wizardOpenBrowserFailed;
+  String get wizardInputEmailLabel;
+  String get wizardInputEmailHint;
+  String get wizardInputEmailRequired;
+  String get wizardInputPasswordLabel;
+  String get wizardInputPasswordHint;
+  String get wizardInputPasswordRequired;
+  String get wizardPasteLabel;
+  String get wizardPasteEmptyNotice;
+  String get wizardShowPasswordLabel;
+  String get wizardHidePasswordLabel;
+  String get wizardClearClipboardPrompt;
+  String get wizardClearClipboardButton;
+  String get wizardClipboardCleared;
+  String get wizardTestConnectionLabel;
+  String get wizardTestingConnectionLabel;
+  String wizardSuccessTitle(String providerName);
+  String get wizardSuccessBody;
+  String get wizardGoToReviewLabel;
+  String get errorAuthFailedGeneral;
+  String get errorAuthFailedIcloud;
+  String errorNetwork(String host);
+  String get errorTimeout;
+  String get errorTls;
+  String get errorServerRejected;
+  String get errorConnectionMissingHost;
+  String get errorGeneric;
+  String get finishRevokeSectionTitle;
+  String get finishProviderPickerLabel;
+  String finishLastVerified(String date);
+  String get finishWipeButtonLabel;
+  String get finishWipeSuccessMessage;
+  String get guideLoadErrorFallback;
 }
 
 class _AppLocalizationsDelegate
