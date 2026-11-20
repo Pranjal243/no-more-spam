@@ -272,7 +272,6 @@ void main() {
 
       final server = FakeImapServer(
         acceptedUsernames: <String>{'alice@icloud.com'},
-        acceptedPassword: 'abcd-efgh-ijkl-mnop',
       );
       await server.start();
       addTearDown(server.stop);
