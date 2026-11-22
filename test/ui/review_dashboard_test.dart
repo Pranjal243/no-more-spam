@@ -15,9 +15,7 @@ double _contrastRatio(Color foreground, Color background) {
   }
 
   double luminance(Color c) {
-    return 0.2126 * linear(c.r) +
-        0.7152 * linear(c.g) +
-        0.0722 * linear(c.b);
+    return 0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b);
   }
 
   final l1 = luminance(foreground);
@@ -276,6 +274,23 @@ final class _NoOpLinkOpener implements LinkOpener {
   Future<bool> openInAppBrowser(Uri url) async => true;
 }
 
+final class _FakeCredentialStore implements CredentialStore {
+  @override
+  Future<void> clearAll() async {}
+
+  @override
+  Future<void> delete(String providerId) async {}
+
+  @override
+  Future<ProviderCredentials?> read(String providerId) async => null;
+
+  @override
+  Future<void> write(
+    String providerId,
+    ProviderCredentials credentials,
+  ) async {}
+}
+
 Widget _wrapScreen(
   Widget child, {
   ThemeMode themeMode = ThemeMode.light,
@@ -476,7 +491,7 @@ void main() {
 
       expect(find.text('Free Scan Summary'), findsOneWidget);
       expect(find.text('Subscriptions found'), findsOneWidget);
-      expect(find.text('5'), findsOneWidget);
+      expect(find.bySemanticsLabel('Subscriptions found: 5'), findsOneWidget);
       expect(find.text('58 / 100'), findsOneWidget);
       expect(find.text('Top 5 noisiest senders'), findsOneWidget);
       expect(find.text('ShopDeals'), findsOneWidget);
@@ -514,173 +529,169 @@ void main() {
       expect(find.text('Review Senders'), findsOneWidget);
     });
 
-    testWidgets(
-      'supports tabs, search, sort, category edit, and entry points',
-      (tester) async {
-        final tempDir = await Directory.systemTemp.createTemp('inbox_ui_');
-        addTearDown(() async {
-          if (await tempDir.exists()) {
-            await tempDir.delete(recursive: true);
-          }
-        });
+    testWidgets('supports tabs, search, sort, category edit, and actions', (
+      tester,
+    ) async {
+      final tempDir = await Directory.systemTemp.createTemp('inbox_ui_');
+      addTearDown(() async {
+        if (await tempDir.exists()) {
+          await tempDir.delete(recursive: true);
+        }
+      });
 
-        final store = FileLocalDataStore(tempDir);
-        final result = _sampleResult();
-        await tester.runAsync(() => store.saveAll(result.aggregates));
+      final store = FileLocalDataStore(tempDir);
+      final result = _sampleResult();
+      await tester.runAsync(() => store.saveAll(result.aggregates));
 
-        final controller = ReviewDashboardController(
-          aggregateStore: store,
-          initialResult: result,
-          initialStage: ReviewFlowStage.dashboard,
-        );
-        addTearDown(controller.dispose);
+      final controller = ReviewDashboardController(
+        aggregateStore: store,
+        initialResult: result,
+        initialStage: ReviewFlowStage.dashboard,
+      );
+      addTearDown(controller.dispose);
 
-        var stillReceivingCalls = 0;
-        SenderAnalysis? deletionTarget;
+      var stillReceivingCalls = 0;
+      SenderAnalysis? deletionTarget;
 
-        await tester.pumpWidget(
-          _wrapScreen(
-            ReviewScreen(
-              controller: controller,
-              onOpenStillReceiving: () {
-                stillReceivingCalls += 1;
-              },
-              onOpenDeletionGuide: (sender) {
-                deletionTarget = sender;
-              },
-            ),
+      await tester.pumpWidget(
+        _wrapScreen(
+          ReviewScreen(
+            controller: controller,
+            onOpenStillReceiving: () {
+              stillReceivingCalls += 1;
+            },
+            onOpenDeletionGuide: (sender) {
+              deletionTarget = sender;
+            },
           ),
-        );
-        await tester.pumpAndSettle();
+        ),
+      );
+      await tester.pumpAndSettle();
 
-        expect(find.text('Senders found'), findsOneWidget);
-        expect(find.text('Emails / month'), findsOneWidget);
+      expect(find.text('Senders found'), findsOneWidget);
+      expect(find.text('Emails / month'), findsOneWidget);
 
-        // Prominent entry points are immediately tappable.
-        await tester.tap(
-          find.byKey(const Key('review_still_receiving_button')),
-        );
-        await tester.pumpAndSettle();
-        expect(stillReceivingCalls, 1);
+      // Prominent entry points are immediately tappable.
+      await tester.tap(find.byKey(const Key('review_still_receiving_button')));
+      await tester.pumpAndSettle();
+      expect(stillReceivingCalls, 1);
 
-        await tester.tap(
-          find.byKey(const Key('review_delete_account_button')),
-        );
-        await tester.pumpAndSettle();
-        expect(deletionTarget, isNull);
+      await tester.tap(find.byKey(const Key('review_delete_account_button')));
+      await tester.pumpAndSettle();
+      expect(deletionTarget, isNull);
 
-        // Sender displays volume, frequency, last seen, and unsub method.
-        expect(find.text('20 emails'), findsOneWidget);
-        expect(find.text('12.5/mo'), findsOneWidget);
-        expect(find.text('Last: Oct 20, 2026'), findsOneWidget);
-        expect(find.text('One-click'), findsWidgets);
+      // Sender displays volume, frequency, last seen, and unsub method.
+      expect(find.text('20 emails'), findsOneWidget);
+      expect(find.text('12.5/mo'), findsOneWidget);
+      expect(find.text('Last: Oct 20, 2026'), findsOneWidget);
+      expect(find.text('One-click'), findsWidgets);
 
-        // Search and filtered empty state recovery.
-        await tester.enterText(
-          find.byKey(const Key('review_search_field')),
-          'zzz-no-match',
-        );
-        await tester.pumpAndSettle();
-        expect(find.text('No matching senders'), findsOneWidget);
+      // Search and filtered empty state recovery.
+      await tester.enterText(
+        find.byKey(const Key('review_search_field')),
+        'zzz-no-match',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('No matching senders'), findsOneWidget);
 
-        await tester.tap(find.byKey(const Key('review_clear_filters_button')));
-        await tester.pumpAndSettle();
-        expect(find.text('ShopDeals'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('review_clear_filters_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('ShopDeals'), findsOneWidget);
 
-        // Sort dropdown changes ordering cleanly.
-        await tester.tap(find.byKey(const Key('review_sort_dropdown')));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Name A–Z').last);
-        await tester.pumpAndSettle();
-        expect(controller.sortOption, SenderSortOption.alphabetical);
+      // Sort dropdown changes ordering cleanly.
+      final sortDropdown = find.byKey(const Key('review_sort_dropdown'));
+      await tester.ensureVisible(sortDropdown);
+      await tester.tap(sortDropdown);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Name A–Z').last);
+      await tester.pumpAndSettle();
+      expect(controller.sortOption, SenderSortOption.alphabetical);
 
-        // Edit category via bottom sheet and persist override.
-        final categoryBtn = find.byKey(
-          const Key('sender_category_btn_domain:chase.example'),
-        );
-        await tester.ensureVisible(categoryBtn);
-        await tester.tap(categoryBtn);
-        await tester.pumpAndSettle();
+      // Edit category via bottom sheet and persist override.
+      final categoryBtn = find.byKey(
+        const Key('sender_category_btn_domain:chase.example'),
+      );
+      await tester.ensureVisible(categoryBtn);
+      await tester.tap(categoryBtn);
+      await tester.pumpAndSettle();
 
-        await tester.tap(
-          find.byKey(const Key('category_picker_option_travel')),
-        );
-        await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const Key('category_picker_option_travel')),
+      );
+      await tester.pumpAndSettle();
 
-        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-        final saved = await tester.runAsync(store.loadAll);
-        final chaseSaved = saved!.firstWhere(
-          (a) => a.senderKey == 'domain:chase.example',
-        );
-        expect(chaseSaved.userCategoryOverride, SenderCategory.travel);
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      final saved = await tester.runAsync(store.loadAll);
+      final chaseSaved = saved!.firstWhere(
+        (a) => a.senderKey == 'domain:chase.example',
+      );
+      expect(chaseSaved.userCategoryOverride, SenderCategory.travel);
 
-        // Per-sender Delete my account button passes that sender.
-        final senderDeleteBtn = find.byKey(
-          const Key('sender_delete_btn_domain:chase.example'),
-        );
-        await tester.ensureVisible(senderDeleteBtn);
-        await tester.tap(senderDeleteBtn);
-        await tester.pumpAndSettle();
-        expect(deletionTarget?.senderKey, 'domain:chase.example');
-      },
-    );
+      // Per-sender Delete my account button passes that sender.
+      final senderDeleteBtn = find.byKey(
+        const Key('sender_delete_btn_domain:chase.example'),
+      );
+      await tester.ensureVisible(senderDeleteBtn);
+      await tester.tap(senderDeleteBtn);
+      await tester.pumpAndSettle();
+      expect(deletionTarget?.senderKey, 'domain:chase.example');
+    });
 
-    testWidgets(
-      'keep 1-2, bulk-select rest, and sticky bar tracks state only',
-      (tester) async {
-        final controller = ReviewDashboardController(
-          initialResult: _sampleResult(),
-          initialStage: ReviewFlowStage.dashboard,
-        );
-        addTearDown(controller.dispose);
+    testWidgets('keep 1-2, bulk-select rest, and sticky bar counts', (
+      tester,
+    ) async {
+      final controller = ReviewDashboardController(
+        initialResult: _sampleResult(),
+        initialStage: ReviewFlowStage.dashboard,
+      );
+      addTearDown(controller.dispose);
 
-        List<SenderAnalysis>? handedOff;
+      List<SenderAnalysis>? handedOff;
 
-        await tester.pumpWidget(
-          _wrapScreen(
-            ReviewScreen(
-              controller: controller,
-              onProceedUnsubscribe: (selected) {
-                handedOff = selected;
-              },
-            ),
+      await tester.pumpWidget(
+        _wrapScreen(
+          ReviewScreen(
+            controller: controller,
+            onProceedUnsubscribe: (selected) {
+              handedOff = selected;
+            },
           ),
-        );
-        await tester.pumpAndSettle();
+        ),
+      );
+      await tester.pumpAndSettle();
 
-        await tester.tap(find.byKey(const Key('category_tab_newsletters')));
-        await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('category_tab_newsletters')));
+      await tester.pumpAndSettle();
 
-        final keepSubstack = find.byKey(
-          const Key('sender_keep_btn_list:tech-dispatch.substack.com'),
-        );
-        await tester.ensureVisible(keepSubstack);
-        await tester.tap(keepSubstack);
-        await tester.pumpAndSettle();
+      final keepSubstack = find.byKey(
+        const Key('sender_keep_btn_list:tech-dispatch.substack.com'),
+      );
+      await tester.ensureVisible(keepSubstack);
+      await tester.tap(keepSubstack);
+      await tester.pumpAndSettle();
 
-        final bulkBtn = find.byKey(
-          const Key('review_bulk_select_rest_button'),
-        );
-        await tester.ensureVisible(bulkBtn);
-        await tester.tap(bulkBtn);
-        await tester.pumpAndSettle();
+      final bulkBtn = find.byKey(
+        const Key('review_bulk_select_rest_button'),
+      );
+      await tester.ensureVisible(bulkBtn);
+      await tester.tap(bulkBtn);
+      await tester.pumpAndSettle();
 
-        expect(find.text('1 to unsubscribe'), findsOneWidget);
-        expect(find.text('1 kept'), findsOneWidget);
-        expect(find.text('Unsubscribe (1)'), findsOneWidget);
+      expect(find.text('1 to unsubscribe'), findsOneWidget);
+      expect(find.text('1 kept'), findsOneWidget);
+      expect(find.text('Unsubscribe (1)'), findsOneWidget);
 
-        await tester.tap(find.byKey(const Key('review_sticky_proceed_button')));
-        await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('review_sticky_proceed_button')));
+      await tester.pumpAndSettle();
 
-        expect(handedOff, isNotNull);
-        expect(handedOff!.single.senderKey, 'list:issues.devweekly.org');
+      expect(handedOff, isNotNull);
+      expect(handedOff!.single.senderKey, 'list:issues.devweekly.org');
 
-        await tester.tap(find.byKey(const Key('review_sticky_clear_button')));
-        await tester.pumpAndSettle();
-        expect(find.text('0 to unsubscribe'), findsOneWidget);
-        expect(find.text('1 kept'), findsOneWidget);
-      },
-    );
+      await tester.tap(find.byKey(const Key('review_sticky_clear_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('0 to unsubscribe'), findsOneWidget);
+      expect(find.text('1 kept'), findsOneWidget);
+    });
 
     testWidgets('keeps large sender lists lazy in SliverList.builder', (
       tester,
@@ -698,6 +709,9 @@ void main() {
 
       // 1,500 senders loaded, yet SliverList.builder builds only viewport rows.
       expect(find.text('1500'), findsOneWidget);
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -400));
+      await tester.pumpAndSettle();
+
       expect(find.text('Sender Number 0'), findsOneWidget);
       expect(find.text('Sender Number 1499'), findsNothing);
       final builtTiles = tester.widgetList<Card>(find.byType(Card)).length;
@@ -705,141 +719,154 @@ void main() {
     });
 
     testWidgets(
-      'AppShell launches scan on Continue to Review and resets on wipe',
-      (tester) async {
-        final session = OnboardingSessionController(
+        'AppShell launches scan on Continue to Review and resets on wipe',
+        (tester) async {
+      final session = OnboardingSessionController(
+        credentialStore: _FakeCredentialStore(),
+        progressStore: InMemoryWizardProgressStore(),
+      );
+      addTearDown(session.dispose);
+
+      await tester.pumpWidget(
+        InboxResetApp(
+          guideRepository: GuideRepository(),
           progressStore: InMemoryWizardProgressStore(),
-        );
-        addTearDown(session.dispose);
+          linkOpener: _NoOpLinkOpener(),
+          connectionTester: _FakeConnectionTester(),
+          sessionController: session,
+          analysisEngine: const InboxAnalysisEngine(useIsolate: false),
+          scanMailbox: () async => _sampleHeaders(),
+        ),
+      );
 
-        await tester.pumpWidget(
-          InboxResetApp(
-            guideRepository: GuideRepository(),
-            progressStore: InMemoryWizardProgressStore(),
-            linkOpener: _NoOpLinkOpener(),
-            connectionTester: _FakeConnectionTester(),
-            sessionController: session,
-            analysisEngine: const InboxAnalysisEngine(useIsolate: false),
-            scanMailbox: () async => _sampleHeaders(),
-          ),
+      for (var i = 0; i < 40; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
         );
-
-        for (var i = 0; i < 40; i++) {
-          await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 20)),
-          );
-          await tester.pump();
-          if (find.text('Gmail').evaluate().isNotEmpty) {
-            break;
-          }
+        await tester.pump();
+        if (find.text('Gmail').evaluate().isNotEmpty) {
+          break;
         }
-        await tester.pumpAndSettle();
+      }
+      await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Gmail'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('provider_start_setup_button')));
-        await tester.pumpAndSettle();
+      final gmailTile = find.byKey(const Key('provider_tile_gmail'));
+      await tester.ensureVisible(gmailTile);
+      await tester.tap(gmailTile);
+      await tester.pumpAndSettle();
+      final startBtn = find.byKey(const Key('start_setup_button'));
+      await tester.ensureVisible(startBtn);
+      await tester.tap(startBtn);
+      await tester.pumpAndSettle();
 
-        while (find
-            .byKey(const Key('wizard_done_next_button'))
-            .evaluate()
-            .isNotEmpty) {
-          await tester.tap(find.byKey(const Key('wizard_done_next_button')));
-          await tester.pumpAndSettle();
+      final nextBtn = find.byKey(const Key('wizard_done_next_button'));
+      while (nextBtn.evaluate().isNotEmpty) {
+        await tester.ensureVisible(nextBtn);
+        await tester.tap(nextBtn);
+        await tester.pumpAndSettle();
+      }
+
+      final emailField = find.byKey(const Key('wizard_input_email_field'));
+      await tester.ensureVisible(emailField);
+      await tester.enterText(emailField, 'user@gmail.com');
+      final passwordField = find.byKey(
+        const Key('wizard_input_password_field'),
+      );
+      await tester.ensureVisible(passwordField);
+      await tester.enterText(passwordField, 'abcd-efgh-ijkl-mnop');
+      final testBtn = find.byKey(const Key('wizard_test_connection_button'));
+      await tester.ensureVisible(testBtn);
+      await tester.tap(testBtn);
+      await tester.pumpAndSettle();
+
+      final goReviewBtn = find.byKey(const Key('wizard_go_to_review_button'));
+      await tester.ensureVisible(goReviewBtn);
+      await tester.tap(goReviewBtn);
+      for (var i = 0; i < 40; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+        if (find.text('Free Scan Summary').evaluate().isNotEmpty) {
+          break;
         }
+      }
+      await tester.pumpAndSettle();
 
-        await tester.enterText(
-          find.byKey(const Key('wizard_input_email_field')),
-          'user@gmail.com',
-        );
-        await tester.enterText(
-          find.byKey(const Key('wizard_input_password_field')),
-          'abcd-efgh-ijkl-mnop',
-        );
-        await tester.tap(
-          find.byKey(const Key('wizard_test_connection_button')),
-        );
-        await tester.pumpAndSettle();
+      expect(find.text('Free Scan Summary'), findsOneWidget);
+      expect(
+        find.byKey(const Key('scan_summary_review_button')),
+        findsOneWidget,
+      );
 
-        await tester.tap(find.byKey(const Key('wizard_go_to_review_button')));
-        await tester.pumpAndSettle();
+      await tester.tap(find.text('Finish'));
+      await tester.pumpAndSettle();
+      final wipeBtn = find.byKey(const Key('finish_wipe_local_data_button'));
+      await tester.ensureVisible(wipeBtn);
+      await tester.tap(wipeBtn);
+      await tester.pumpAndSettle();
 
-        expect(find.text('Free Scan Summary'), findsOneWidget);
-        expect(
-          find.byKey(const Key('scan_summary_review_button')),
-          findsOneWidget,
-        );
-
-        await tester.tap(find.text('Finish'));
-        await tester.pumpAndSettle();
-        await tester.tap(
-          find.byKey(const Key('finish_wipe_local_data_button')),
-        );
-        await tester.pumpAndSettle();
-
-        await tester.tap(find.text('Review'));
-        await tester.pumpAndSettle();
-        expect(find.text('Review Senders'), findsOneWidget);
-      },
-    );
+      await tester.tap(find.text('Review'));
+      await tester.pumpAndSettle();
+      expect(find.text('Review Senders'), findsOneWidget);
+    });
 
     testWidgets(
-      'meets tap target, semantics, dark theme, and WCAG AA contrast rules',
-      (tester) async {
-        final light = AppTheme.light().colorScheme;
-        final dark = AppTheme.dark().colorScheme;
+        'meets tap target, semantics, dark theme, and WCAG AA contrast rules',
+        (tester) async {
+      final light = AppTheme.light().colorScheme;
+      final dark = AppTheme.dark().colorScheme;
 
-        for (final scheme in <ColorScheme>[light, dark]) {
-          for (final level in InboxNoiseLevel.values) {
-            final pair = noiseBadgeColors(scheme, level);
-            expect(
-              _contrastRatio(pair.foreground, pair.background),
-              greaterThanOrEqualTo(4.5),
-            );
-          }
+      for (final scheme in <ColorScheme>[light, dark]) {
+        for (final level in InboxNoiseLevel.values) {
+          final pair = noiseBadgeColors(scheme, level);
           expect(
-            _contrastRatio(
-              scheme.onSecondaryContainer,
-              scheme.secondaryContainer,
-            ),
-            greaterThanOrEqualTo(4.5),
-          );
-          expect(
-            _contrastRatio(
-              scheme.onTertiaryContainer,
-              scheme.tertiaryContainer,
-            ),
-            greaterThanOrEqualTo(4.5),
-          );
-          expect(
-            _contrastRatio(scheme.onSurface, scheme.surfaceContainerHighest),
+            _contrastRatio(pair.foreground, pair.background),
             greaterThanOrEqualTo(4.5),
           );
         }
+        expect(
+          _contrastRatio(
+            scheme.onSecondaryContainer,
+            scheme.secondaryContainer,
+          ),
+          greaterThanOrEqualTo(4.5),
+        );
+        expect(
+          _contrastRatio(
+            scheme.onTertiaryContainer,
+            scheme.tertiaryContainer,
+          ),
+          greaterThanOrEqualTo(4.5),
+        );
+        expect(
+          _contrastRatio(scheme.onSurface, scheme.surfaceContainerHighest),
+          greaterThanOrEqualTo(4.5),
+        );
+      }
 
-        final semantics = tester.ensureSemantics();
-        try {
-          final controller = ReviewDashboardController(
-            initialResult: _sampleResult(),
-            initialStage: ReviewFlowStage.dashboard,
-          );
-          addTearDown(controller.dispose);
-          controller.toggleUnsubscribe('list:tech-dispatch.substack.com');
+      final semantics = tester.ensureSemantics();
+      try {
+        final controller = ReviewDashboardController(
+          initialResult: _sampleResult(),
+          initialStage: ReviewFlowStage.dashboard,
+        );
+        addTearDown(controller.dispose);
+        controller.toggleUnsubscribe('list:tech-dispatch.substack.com');
 
-          await tester.pumpWidget(
-            _wrapScreen(
-              ReviewScreen(controller: controller),
-              themeMode: ThemeMode.dark,
-            ),
-          );
-          await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          _wrapScreen(
+            ReviewScreen(controller: controller),
+            themeMode: ThemeMode.dark,
+          ),
+        );
+        await tester.pumpAndSettle();
 
-          await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
-          await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-        } finally {
-          semantics.dispose();
-        }
-      },
-    );
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      } finally {
+        semantics.dispose();
+      }
+    });
   });
 }

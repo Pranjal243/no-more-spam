@@ -213,9 +213,8 @@ final class InboxAnalysisEngine {
           ? null
           : Uri.tryParse(aggregate.unsubscribeMailto!);
 
-      final isOneClick =
-          aggregate.unsubscribeMethod == UnsubscribeMethod.oneClick ||
-          aggregate.hasOneClickUnsubscribe;
+      final isOneClick = aggregate.hasOneClickUnsubscribe ||
+          aggregate.unsubscribeMethod == UnsubscribeMethod.oneClick;
       final unsubInfo = ParsedUnsubscribe(
         bestMethod: aggregate.unsubscribeMethod,
         httpsUrls: httpsUri == null ? const <Uri>[] : <Uri>[httpsUri],

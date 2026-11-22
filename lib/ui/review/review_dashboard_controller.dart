@@ -118,12 +118,14 @@ final class ReviewDashboardController extends ChangeNotifier {
   bool get hasResults => _result != null && _result!.senders.isNotEmpty;
 
   /// Whether search or category filtering is currently narrowing results.
-  bool get hasActiveFilters =>
-      _selectedCategory != null || _searchQuery.trim().isNotEmpty;
+  bool get hasActiveFilters {
+    return _selectedCategory != null || _searchQuery.trim().isNotEmpty;
+  }
 
   /// All grouped senders from the latest analysis.
-  List<SenderAnalysis> get senders =>
-      _result?.senders ?? const <SenderAnalysis>[];
+  List<SenderAnalysis> get senders {
+    return _result?.senders ?? const <SenderAnalysis>[];
+  }
 
   /// Number of recurring subscription or mailing-list senders discovered.
   int get subscriptionsFound {
@@ -276,10 +278,8 @@ final class ReviewDashboardController extends ChangeNotifier {
     beginLoading();
     try {
       final aggregates = await store.loadAll();
-      final reconstructed = InboxAnalysisEngine.resultFromAggregates(
-        aggregates,
-      );
-      applyScanResult(reconstructed, isFirstScan: showSummaryWhenLoaded);
+      final result = InboxAnalysisEngine.resultFromAggregates(aggregates);
+      applyScanResult(result, isFirstScan: showSummaryWhenLoaded);
     } on Object {
       _errorMessage = 'Could not load saved scan results.';
       _stage = hasResults ? ReviewFlowStage.dashboard : ReviewFlowStage.empty;
@@ -391,14 +391,16 @@ final class ReviewDashboardController extends ChangeNotifier {
     final targetCategory = category ?? _selectedCategory;
     var updated = 0;
     for (final sender in senders) {
-      if (targetCategory != null &&
-          sender.effectiveCategory != targetCategory) {
-        continue;
+      if (targetCategory != null) {
+        if (sender.effectiveCategory != targetCategory) {
+          continue;
+        }
       }
-      if (selectionFor(sender.senderKey) != SenderSelectionState.keep) {
-        if (selectionFor(sender.senderKey) !=
-            SenderSelectionState.unsubscribe) {
-          _selections[sender.senderKey] = SenderSelectionState.unsubscribe;
+      final key = sender.senderKey;
+      final state = selectionFor(key);
+      if (state != SenderSelectionState.keep) {
+        if (state != SenderSelectionState.unsubscribe) {
+          _selections[key] = SenderSelectionState.unsubscribe;
         }
         updated++;
       }
@@ -475,9 +477,10 @@ final class ReviewDashboardController extends ChangeNotifier {
   }
 
   void _pruneSelections() {
-    final validKeys = <String>{
-      for (final sender in senders) sender.senderKey,
-    };
+    final validKeys = <String>{};
+    for (final sender in senders) {
+      validKeys.add(sender.senderKey);
+    }
     _selections.removeWhere((key, _) => !validKeys.contains(key));
   }
 

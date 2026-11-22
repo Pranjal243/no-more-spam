@@ -88,10 +88,10 @@ class _ReviewScreenState extends State<ReviewScreen>
   @override
   void didUpdateWidget(covariant ReviewScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.controller != widget.controller &&
-        widget.controller != null) {
+    final next = widget.controller;
+    if (next != null && oldWidget.controller != next) {
       oldWidget.controller?.removeListener(_onControllerChanged);
-      _controller = widget.controller!;
+      _controller = next;
       _controller.addListener(_onControllerChanged);
       _onControllerChanged();
     }
@@ -206,6 +206,10 @@ class _ReviewScreenState extends State<ReviewScreen>
           l10n,
           sender.detectedCategory,
         );
+        void closeWith(_CategoryChoice choice) {
+          Navigator.of(sheetContext).pop(choice);
+        }
+
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
           child: Column(
@@ -230,10 +234,7 @@ class _ReviewScreenState extends State<ReviewScreen>
                   minTileHeight: 48,
                   leading: const Icon(Icons.restart_alt_outlined),
                   title: Text(l10n.reviewEditCategoryReset(detectedName)),
-                  onTap: () => Navigator.of(sheetContext).pop((
-                    reset: true,
-                    category: null,
-                  )),
+                  onTap: () => closeWith((reset: true, category: null)),
                 ),
                 const Divider(),
               ],
@@ -248,10 +249,7 @@ class _ReviewScreenState extends State<ReviewScreen>
                   ),
                   title: Text(localizedCategoryLabel(l10n, category)),
                   selected: category == sender.effectiveCategory,
-                  onTap: () => Navigator.of(sheetContext).pop((
-                    reset: false,
-                    category: category,
-                  )),
+                  onTap: () => closeWith((reset: false, category: category)),
                 ),
             ],
           ),
@@ -1132,6 +1130,7 @@ class _SenderDashboardCard extends StatelessWidget {
     final isKept = selection == SenderSelectionState.keep;
     final isUnsubscribe = selection == SenderSelectionState.unsubscribe;
 
+    final editLabel = '${l10n.reviewEditCategoryTitle}: $title, $categoryText';
     final Color borderColor;
     if (isKept) {
       borderColor = scheme.primary;
@@ -1192,8 +1191,7 @@ class _SenderDashboardCard extends StatelessWidget {
               children: <Widget>[
                 Semantics(
                   button: true,
-                  label: '${l10n.reviewEditCategoryTitle}: $title, '
-                      '$categoryText',
+                  label: editLabel,
                   child: OutlinedButton.icon(
                     key: Key('sender_category_btn_${sender.senderKey}'),
                     onPressed: onEditCategory,
@@ -1267,9 +1265,8 @@ class _MetaBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textStyle = Theme.of(context).textTheme.labelMedium?.copyWith(
-      color: scheme.onSurface,
-    );
+    final labelMedium = Theme.of(context).textTheme.labelMedium;
+    final textStyle = labelMedium?.copyWith(color: scheme.onSurface);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(

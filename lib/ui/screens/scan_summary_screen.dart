@@ -349,9 +349,10 @@ class _TopSenderSummaryRow extends StatelessWidget {
     final category = localizedCategoryLabel(l10n, sender.effectiveCategory);
     final unsub = localizedUnsubscribeLabel(l10n, sender.unsubscribeMethod);
 
+    final volumeText = l10n.reviewSenderVolume(sender.messageCount);
+    final rateText = l10n.reviewSenderFrequency(rate);
     final semanticsText =
-        '#$rank $title, ${l10n.reviewSenderVolume(sender.messageCount)}, '
-        '${l10n.reviewSenderFrequency(rate)}, $category, $unsub';
+        '#$rank $title, $volumeText, $rateText, $category, $unsub';
 
     return Semantics(
       container: true,
@@ -412,14 +413,8 @@ class _TopSenderSummaryRow extends StatelessWidget {
                         spacing: 8,
                         runSpacing: 6,
                         children: <Widget>[
-                          _InfoPill(
-                            text: l10n.reviewSenderVolume(sender.messageCount),
-                            scheme: scheme,
-                          ),
-                          _InfoPill(
-                            text: l10n.reviewSenderFrequency(rate),
-                            scheme: scheme,
-                          ),
+                          _InfoPill(text: volumeText, scheme: scheme),
+                          _InfoPill(text: rateText, scheme: scheme),
                           _InfoPill(text: category, scheme: scheme),
                           _InfoPill(text: unsub, scheme: scheme),
                         ],
@@ -447,9 +442,8 @@ class _InfoPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textStyle = Theme.of(context).textTheme.labelSmall?.copyWith(
-      color: scheme.onSurface,
-    );
+    final labelSmall = Theme.of(context).textTheme.labelSmall;
+    final textStyle = labelSmall?.copyWith(color: scheme.onSurface);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
