@@ -226,72 +226,78 @@ void main() {
         'auto-detects domain, keeps coming-soon disabled, opens bottom sheet',
         (tester) async {
       final semanticsHandle = tester.ensureSemantics();
-      addTearDown(semanticsHandle.dispose);
+      try {
+        final progressStore = InMemoryWizardProgressStore();
+        final linkOpener = _RecordingLinkOpener();
+        final connectionTester = _FakeConnectionTester();
 
-      final progressStore = InMemoryWizardProgressStore();
-      final linkOpener = _RecordingLinkOpener();
-      final connectionTester = _FakeConnectionTester();
+        await tester.pumpWidget(
+          buildApp(
+            progressStore: progressStore,
+            linkOpener: linkOpener,
+            connectionTester: connectionTester,
+          ),
+        );
+        await pumpUntilLoaded(tester);
 
-      await tester.pumpWidget(
-        buildApp(
-          progressStore: progressStore,
-          linkOpener: linkOpener,
-          connectionTester: connectionTester,
-        ),
-      );
-      await pumpUntilLoaded(tester);
+        await tester.enterText(
+          find.byKey(const Key('provider_email_field')),
+          'alice@googlemail.com',
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Detected Gmail from your email domain.'),
+          findsOneWidget,
+        );
 
-      await tester.enterText(
-        find.byKey(const Key('provider_email_field')),
-        'alice@googlemail.com',
-      );
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Detected Gmail from your email domain.'),
-        findsOneWidget,
-      );
+        await tester.enterText(
+          find.byKey(const Key('provider_email_field')),
+          'bob@yahoo.co.uk',
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Detected Yahoo Mail from your email domain.'),
+          findsOneWidget,
+        );
 
-      await tester.enterText(
-        find.byKey(const Key('provider_email_field')),
-        'bob@yahoo.co.uk',
-      );
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Detected Yahoo Mail from your email domain.'),
-        findsOneWidget,
-      );
+        await tester.enterText(
+          find.byKey(const Key('provider_email_field')),
+          'carol@me.com',
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Detected iCloud Mail from your email domain.'),
+          findsOneWidget,
+        );
 
-      await tester.enterText(
-        find.byKey(const Key('provider_email_field')),
-        'carol@me.com',
-      );
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Detected iCloud Mail from your email domain.'),
-        findsOneWidget,
-      );
+        final comingSoonFinder = find.byKey(
+          const Key('provider_tile_coming_soon'),
+        );
+        await tester.ensureVisible(comingSoonFinder);
+        await tester.pumpAndSettle();
+        final node = tester.getSemantics(comingSoonFinder);
+        final data = node.getSemanticsData();
+        expect(data.flagsCollection.isEnabled, Tristate.isFalse);
 
-      final comingSoonFinder = find.byKey(
-        const Key('provider_tile_coming_soon'),
-      );
-      await tester.ensureVisible(comingSoonFinder);
-      await tester.pumpAndSettle();
-      final node = tester.getSemantics(comingSoonFinder);
-      final data = node.getSemanticsData();
-      expect(data.flagsCollection.isEnabled, Tristate.isFalse);
-
-      await tester.ensureVisible(find.byKey(const Key('why_need_this_button')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('why_need_this_button')));
-      await tester.pumpAndSettle();
-      expect(find.text('Why use an app password?'), findsOneWidget);
-      expect(find.text('Got it'), findsOneWidget);
-      final closeSheetFinder = find.byKey(const Key('why_sheet_close_button'));
-      await tester.ensureVisible(closeSheetFinder);
-      await tester.pumpAndSettle();
-      await tester.tap(closeSheetFinder);
-      await tester.pumpAndSettle();
-      expect(find.text('Why use an app password?'), findsNothing);
+        await tester.ensureVisible(
+          find.byKey(const Key('why_need_this_button')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('why_need_this_button')));
+        await tester.pumpAndSettle();
+        expect(find.text('Why use an app password?'), findsOneWidget);
+        expect(find.text('Got it'), findsOneWidget);
+        final closeSheetFinder = find.byKey(
+          const Key('why_sheet_close_button'),
+        );
+        await tester.ensureVisible(closeSheetFinder);
+        await tester.pumpAndSettle();
+        await tester.tap(closeSheetFinder);
+        await tester.pumpAndSettle();
+        expect(find.text('Why use an app password?'), findsNothing);
+      } finally {
+        semanticsHandle.dispose();
+      }
     });
 
     testWidgets(
