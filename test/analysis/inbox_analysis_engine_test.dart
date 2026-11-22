@@ -140,7 +140,7 @@ void main() {
             uid: 1,
             fromAddress: 'digest@substack.com',
             subject: 'Issue #42 Morning Briefing',
-            date: DateTime.utc(2026, 10, 1),
+            date: DateTime.utc(2026, 10),
             listId: 'Tech Roundup <tech.substack.com>',
             listUnsubscribe: '<https://substack.com/unsub>',
           ),
@@ -274,7 +274,7 @@ void main() {
                 ? '=?UTF-8?Q?Tech_Briefing_Caf=C3=A9?='
                 : 'Tech Briefing',
             subject: 'Weekly digest #$i',
-            date: DateTime.utc(2026, 7, 1).add(Duration(days: i * 18)),
+            date: DateTime.utc(2026, 7).add(Duration(days: i * 18)),
             listId: 'Weekly Digest <digest.techbrief.example>',
             listUnsubscribe: i == 5
                 ? '<mailto:u@techbrief.example>, <https://techbrief.example/1c>'
@@ -310,7 +310,7 @@ void main() {
 
       final result = await engine.analyze(
         headers,
-        referenceNow: DateTime.utc(2026, 10, 1),
+        referenceNow: DateTime.utc(2026, 10),
       );
 
       expect(result.ranInIsolate, isTrue);
@@ -323,7 +323,7 @@ void main() {
       );
       expect(digest.messageCount, 6);
       expect(digest.displayName, 'Tech Briefing Café');
-      expect(digest.firstSeen, DateTime.utc(2026, 7, 1));
+      expect(digest.firstSeen, DateTime.utc(2026, 7));
       expect(digest.lastSeen, DateTime.utc(2026, 9, 29));
       expect(digest.emailsPerMonth, 2.0);
       expect(digest.unsubscribeMethod, UnsubscribeMethod.oneClick);
@@ -357,7 +357,7 @@ void main() {
               uid: nextUid++,
               fromAddress: 'deals@promo$senderIdx.example',
               subject: '40% off flash sale limited time',
-              date: DateTime.utc(2026, 9, 1).add(Duration(hours: j * 12)),
+              date: DateTime.utc(2026, 9).add(Duration(hours: j * 12)),
               precedence: 'bulk',
               listUnsubscribe: '<https://promo$senderIdx.example/unsub>',
               listUnsubscribePost: 'List-Unsubscribe=One-Click',
@@ -400,7 +400,7 @@ void main() {
           fromAddress: 'deals@acme-retail.example',
           fromDisplayName: '=?UTF-8?B?QWNtZSBEZWFscw==?=',
           subject: 'SECRET_SUBJECT_MUST_NOT_BE_WRITTEN_TO_DISK',
-          date: DateTime.utc(2026, 10, 1),
+          date: DateTime.utc(2026, 10),
           listUnsubscribe: acmeUnsub,
           listUnsubscribePost: 'List-Unsubscribe=One-Click',
           precedence: 'bulk',
