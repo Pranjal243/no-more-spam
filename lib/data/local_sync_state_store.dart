@@ -3,7 +3,9 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import '../analysis/sender_category.dart';
 import '../core/models/sync_state.dart';
+import '../core/models/unsubscribe_method.dart';
 import 'sync_state_repository.dart';
 
 /// Persisted per-sender metadata aggregate (never stores subjects or bodies).
@@ -17,10 +19,26 @@ final class SenderAggregate {
     required this.hasListUnsubscribe,
     required this.hasOneClickUnsubscribe,
     this.displayName,
+    this.senderKey,
+    this.senderDomain,
+    this.listId,
+    this.firstReceivedAt,
+    this.emailsPerMonth = 0.0,
+    this.unsubscribeMethod = UnsubscribeMethod.none,
+    this.unsubscribeUrl,
+    this.unsubscribeMailto,
+    this.category = SenderCategory.other,
+    this.categoryConfidence = 0.0,
+    this.userCategoryOverride,
   });
 
   /// Deserializes a [SenderAggregate] from JSON.
   factory SenderAggregate.fromJson(Map<String, dynamic> json) {
+    final rawFirst = json['firstReceivedAt'] as String?;
+    final rawMethod = json['unsubscribeMethod'] as String?;
+    final rawCategory = json['category'] as String?;
+    final rawOverride = json['userCategoryOverride'] as String?;
+
     return SenderAggregate(
       senderAddress: json['senderAddress'] as String,
       displayName: json['displayName'] as String?,
@@ -28,20 +46,47 @@ final class SenderAggregate {
       lastReceivedAt: DateTime.parse(json['lastReceivedAt'] as String),
       hasListUnsubscribe: json['hasListUnsubscribe'] as bool? ?? false,
       hasOneClickUnsubscribe: json['hasOneClickUnsubscribe'] as bool? ?? false,
+      senderKey: json['senderKey'] as String?,
+      senderDomain: json['senderDomain'] as String?,
+      listId: json['listId'] as String?,
+      firstReceivedAt: rawFirst == null ? null : DateTime.parse(rawFirst),
+      emailsPerMonth: (json['emailsPerMonth'] as num?)?.toDouble() ?? 0.0,
+      unsubscribeMethod: _parseUnsubscribeMethod(rawMethod),
+      unsubscribeUrl: json['unsubscribeUrl'] as String?,
+      unsubscribeMailto: json['unsubscribeMailto'] as String?,
+      category: _parseCategory(rawCategory) ?? SenderCategory.other,
+      categoryConfidence:
+          (json['categoryConfidence'] as num?)?.toDouble() ?? 0.0,
+      userCategoryOverride: _parseCategory(rawOverride),
     );
   }
 
-  /// Normalized sender email address.
+  /// Normalized primary sender email address.
   final String senderAddress;
 
   /// Optional display name for UI grouping.
   final String? displayName;
 
+  /// Canonical grouping key (`list:<listId>` or `domain:<senderDomain>`).
+  final String? senderKey;
+
+  /// Normalized sender email domain (for example `example.com`).
+  final String? senderDomain;
+
+  /// Normalized `List-Id` identifier when messages carry a mailing-list ID.
+  final String? listId;
+
   /// Total messages observed from this sender across synced batches.
   final int messageCount;
 
+  /// Earliest message timestamp observed for this sender group.
+  final DateTime? firstReceivedAt;
+
   /// Most recent message timestamp from this sender.
   final DateTime lastReceivedAt;
+
+  /// Estimated monthly email frequency for this sender group.
+  final double emailsPerMonth;
 
   /// Whether at least one message exposed a `List-Unsubscribe` header.
   final bool hasListUnsubscribe;
@@ -49,15 +94,115 @@ final class SenderAggregate {
   /// Whether at least one message supported RFC 8058 one-click unsubscribe.
   final bool hasOneClickUnsubscribe;
 
+  /// Preferred unsubscribe mechanism (`oneClick`, `https`, `mailto`, `none`).
+  final UnsubscribeMethod unsubscribeMethod;
+
+  /// Primary validated `https://` unsubscribe URL, if available.
+  final String? unsubscribeUrl;
+
+  /// Primary validated `mailto:` unsubscribe URI, if available.
+  final String? unsubscribeMailto;
+
+  /// Deterministic on-device category assigned by header heuristics.
+  final SenderCategory category;
+
+  /// Heuristic confidence score in `[0.0, 1.0]`.
+  final double categoryConfidence;
+
+  /// Optional user-selected local category override.
+  final SenderCategory? userCategoryOverride;
+
+  /// Effective category respecting any local [userCategoryOverride].
+  SenderCategory get effectiveCategory => userCategoryOverride ?? category;
+
+  /// Returns a copy with updated fields.
+  SenderAggregate copyWith({
+    String? senderAddress,
+    String? displayName,
+    String? senderKey,
+    String? senderDomain,
+    String? listId,
+    int? messageCount,
+    DateTime? firstReceivedAt,
+    DateTime? lastReceivedAt,
+    double? emailsPerMonth,
+    bool? hasListUnsubscribe,
+    bool? hasOneClickUnsubscribe,
+    UnsubscribeMethod? unsubscribeMethod,
+    String? unsubscribeUrl,
+    String? unsubscribeMailto,
+    SenderCategory? category,
+    double? categoryConfidence,
+    SenderCategory? userCategoryOverride,
+    bool clearUserCategoryOverride = false,
+  }) {
+    return SenderAggregate(
+      senderAddress: senderAddress ?? this.senderAddress,
+      displayName: displayName ?? this.displayName,
+      senderKey: senderKey ?? this.senderKey,
+      senderDomain: senderDomain ?? this.senderDomain,
+      listId: listId ?? this.listId,
+      messageCount: messageCount ?? this.messageCount,
+      firstReceivedAt: firstReceivedAt ?? this.firstReceivedAt,
+      lastReceivedAt: lastReceivedAt ?? this.lastReceivedAt,
+      emailsPerMonth: emailsPerMonth ?? this.emailsPerMonth,
+      hasListUnsubscribe: hasListUnsubscribe ?? this.hasListUnsubscribe,
+      hasOneClickUnsubscribe:
+          hasOneClickUnsubscribe ?? this.hasOneClickUnsubscribe,
+      unsubscribeMethod: unsubscribeMethod ?? this.unsubscribeMethod,
+      unsubscribeUrl: unsubscribeUrl ?? this.unsubscribeUrl,
+      unsubscribeMailto: unsubscribeMailto ?? this.unsubscribeMailto,
+      category: category ?? this.category,
+      categoryConfidence: categoryConfidence ?? this.categoryConfidence,
+      userCategoryOverride: clearUserCategoryOverride
+          ? null
+          : (userCategoryOverride ?? this.userCategoryOverride),
+    );
+  }
+
   /// Serializes this aggregate without subjects or message bodies.
   Map<String, Object?> toJson() => <String, Object?>{
         'senderAddress': senderAddress,
         if (displayName != null) 'displayName': displayName,
+        if (senderKey != null) 'senderKey': senderKey,
+        if (senderDomain != null) 'senderDomain': senderDomain,
+        if (listId != null) 'listId': listId,
         'messageCount': messageCount,
+        if (firstReceivedAt != null)
+          'firstReceivedAt': firstReceivedAt!.toUtc().toIso8601String(),
         'lastReceivedAt': lastReceivedAt.toUtc().toIso8601String(),
+        'emailsPerMonth': emailsPerMonth,
         'hasListUnsubscribe': hasListUnsubscribe,
         'hasOneClickUnsubscribe': hasOneClickUnsubscribe,
+        'unsubscribeMethod': unsubscribeMethod.name,
+        if (unsubscribeUrl != null) 'unsubscribeUrl': unsubscribeUrl,
+        if (unsubscribeMailto != null) 'unsubscribeMailto': unsubscribeMailto,
+        'category': category.name,
+        'categoryConfidence': categoryConfidence,
+        if (userCategoryOverride != null)
+          'userCategoryOverride': userCategoryOverride!.name,
       };
+
+  static UnsubscribeMethod _parseUnsubscribeMethod(String? raw) {
+    for (final method in UnsubscribeMethod.values) {
+      if (method.name == raw) {
+        return method;
+      }
+    }
+    return UnsubscribeMethod.none;
+  }
+
+  static SenderCategory? _parseCategory(String? raw) {
+    if (raw == null) {
+      return null;
+    }
+    for (final value in SenderCategory.values) {
+      if (value.name == raw) {
+        return value;
+      }
+    }
+    return null;
+  }
 
   @override
   bool operator ==(Object other) {
@@ -67,20 +212,42 @@ final class SenderAggregate {
     return other is SenderAggregate &&
         other.senderAddress == senderAddress &&
         other.displayName == displayName &&
+        other.senderKey == senderKey &&
+        other.senderDomain == senderDomain &&
+        other.listId == listId &&
         other.messageCount == messageCount &&
+        other.firstReceivedAt == firstReceivedAt &&
         other.lastReceivedAt == lastReceivedAt &&
+        other.emailsPerMonth == emailsPerMonth &&
         other.hasListUnsubscribe == hasListUnsubscribe &&
-        other.hasOneClickUnsubscribe == hasOneClickUnsubscribe;
+        other.hasOneClickUnsubscribe == hasOneClickUnsubscribe &&
+        other.unsubscribeMethod == unsubscribeMethod &&
+        other.unsubscribeUrl == unsubscribeUrl &&
+        other.unsubscribeMailto == unsubscribeMailto &&
+        other.category == category &&
+        other.categoryConfidence == categoryConfidence &&
+        other.userCategoryOverride == userCategoryOverride;
   }
 
   @override
   int get hashCode => Object.hash(
         senderAddress,
         displayName,
+        senderKey,
+        senderDomain,
+        listId,
         messageCount,
+        firstReceivedAt,
         lastReceivedAt,
+        emailsPerMonth,
         hasListUnsubscribe,
         hasOneClickUnsubscribe,
+        unsubscribeMethod,
+        unsubscribeUrl,
+        unsubscribeMailto,
+        category,
+        categoryConfidence,
+        userCategoryOverride,
       );
 }
 
