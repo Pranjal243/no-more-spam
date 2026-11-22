@@ -275,18 +275,23 @@ void main() {
         const Key('provider_tile_coming_soon'),
       );
       await tester.ensureVisible(comingSoonFinder);
-      await tester.pump();
+      await tester.pumpAndSettle();
       final node = tester.getSemantics(comingSoonFinder);
       final data = node.getSemanticsData();
       expect(data.flagsCollection.isEnabled, Tristate.isFalse);
 
       await tester.ensureVisible(find.byKey(const Key('why_need_this_button')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('why_need_this_button')));
       await tester.pumpAndSettle();
       expect(find.text('Why use an app password?'), findsOneWidget);
-      await tester.ensureVisible(find.text('Got it'));
-      await tester.tap(find.text('Got it'));
+      expect(find.text('Got it'), findsOneWidget);
+      final closeSheetFinder = find.byKey(const Key('why_sheet_close_button'));
+      await tester.ensureVisible(closeSheetFinder);
       await tester.pumpAndSettle();
+      await tester.tap(closeSheetFinder);
+      await tester.pumpAndSettle();
+      expect(find.text('Why use an app password?'), findsNothing);
     });
 
     testWidgets(

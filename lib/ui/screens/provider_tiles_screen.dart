@@ -77,6 +77,7 @@ class _ProviderTilesScreenState extends State<ProviderTilesScreen> {
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (sheetContext) {
         final theme = Theme.of(sheetContext);
         return SafeArea(
@@ -107,6 +108,7 @@ class _ProviderTilesScreenState extends State<ProviderTilesScreen> {
                 ),
                 const SizedBox(height: 20),
                 FilledButton(
+                  key: const Key('why_sheet_close_button'),
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(52),
                   ),
