@@ -100,11 +100,7 @@ final class RuleBasedHeaderAnalyzer implements HeaderAnalyzer {
       }
     }
 
-    void addScore(
-      SenderCategory category,
-      double delta,
-      String signal,
-    ) {
+    void addScore(SenderCategory category, double delta, String signal) {
       if (delta <= 0) {
         return;
       }
@@ -124,9 +120,8 @@ final class RuleBasedHeaderAnalyzer implements HeaderAnalyzer {
     _scoreSubjects(headers, addScore);
 
     if (bulkPrecedenceCount > 0 || junkPrecedenceCount > 0) {
-      final tag = junkPrecedenceCount > 0
-          ? 'precedence:junk'
-          : 'precedence:bulk';
+      final hasJunk = junkPrecedenceCount > 0;
+      final tag = hasJunk ? 'precedence:junk' : 'precedence:bulk';
       generalSignals.add(tag);
       addScore(SenderCategory.promotions, 0.30, tag);
       addScore(SenderCategory.newsletters, 0.16, tag);
@@ -162,19 +157,17 @@ final class RuleBasedHeaderAnalyzer implements HeaderAnalyzer {
 
     if (bestScore < 0.25) {
       final fallbackConfidence = hasUnsubscribe ? 0.35 : 0.25;
+      final fallbackSignals = generalSignals.toList()..sort();
       return SenderClassification(
         category: SenderCategory.other,
         confidence: fallbackConfidence,
-        matchedSignals: List<String>.unmodifiable(
-          generalSignals.toList()..sort(),
-        ),
+        matchedSignals: List<String>.unmodifiable(fallbackSignals),
       );
     }
 
     final margin = (bestScore - secondBestScore).clamp(0.0, 1.0);
-    final signalBonus = hasUnsubscribe && _isBulkFriendly(bestCategory)
-        ? 0.06
-        : 0.0;
+    final bulkBonus = hasUnsubscribe && _isBulkFriendly(bestCategory);
+    final signalBonus = bulkBonus ? 0.06 : 0.0;
     final corroborationCount = signalsByCategory[bestCategory]!.length;
     final corroborationBonus = corroborationCount >= 2 ? 0.08 : 0.0;
 
@@ -185,11 +178,11 @@ final class RuleBasedHeaderAnalyzer implements HeaderAnalyzer {
         corroborationBonus;
     final confidence = _roundConfidence(rawConfidence.clamp(0.30, 0.98));
 
-    final mergedSignals = <String>{
+    final signalSet = <String>{
       ...signalsByCategory[bestCategory]!,
       ...generalSignals,
-    }.toList();
-    mergedSignals.sort();
+    };
+    final mergedSignals = signalSet.toList()..sort();
 
     return SenderClassification(
       category: bestCategory,
@@ -293,88 +286,88 @@ final class _KeywordRule {
   final RegExp pattern;
 }
 
+const _socialDomainPattern =
+    r'(?:^|\.)(linkedin|facebookmail|instagram|twitter|x|tiktok|redditmail|'
+    r'pinterest|discord|snapchat|threads|bluesky)\.';
+
+const _jobsDomainPattern =
+    r'(?:^|\.)(indeed|glassdoor|ziprecruiter|monster|wellfound|greenhouse|'
+    r'lever|workday|myworkdayjobs|ashbyhq|careers|jobs|recruiting)\.';
+
+const _financeDomainPattern =
+    r'(?:^|\.)(paypal|stripe|venmo|chase|bankofamerica|wellsfargo|citi|'
+    r'americanexpress|amex|wise|coinbase|fidelity|schwab|vanguard|mint|'
+    r'quickbooks|billing|invoice)\.';
+
+const _travelDomainPattern =
+    r'(?:^|\.)(united|delta|aa|southwest|jetblue|airbnb|booking|expedia|'
+    r'kayak|hotels|marriott|hilton|uber|lyft|tripit|skyscanner|ryanair|'
+    r'lufthansa)\.';
+
+const _newsletterDomainPattern =
+    r'(?:^|\.)(substack|beehiiv|ghost|buttondown|convertkit|revue|news|'
+    r'newsletter|digest|editorial|morningbrew|theskimm)\.';
+
+const _promoDomainPattern =
+    r'(?:^|\.)(promo|deals|offers|shop|store|retail|marketing|sales|'
+    r'outlet|clearance|boutique|coupons)\.';
+
+const _productUpdatesDomainPattern =
+    r'(?:^|\.)(github|gitlab|linear|figma|notion|vercel|atlassian|slack|'
+    r'dropbox|cloudflare|heroku|sentry|changelog|updates|status)\.';
+
+const _forumsDomainPattern =
+    r'(?:^|\.)(googlegroups|groups\.io|discourse|mailman|lists|forum|'
+    r'forums|community)\.';
+
 final List<_KeywordRule> _domainRules = <_KeywordRule>[
   _KeywordRule(
     category: SenderCategory.social,
     weight: 0.72,
     signal: 'domain:social',
-    pattern: RegExp(
-      r'(?:^|\.)(linkedin|facebookmail|instagram|twitter|x|tiktok|redditmail|'
-      r'pinterest|discord|snapchat|threads|bluesky)\.',
-      caseSensitive: false,
-    ),
+    pattern: RegExp(_socialDomainPattern, caseSensitive: false),
   ),
   _KeywordRule(
     category: SenderCategory.jobAlerts,
     weight: 0.72,
     signal: 'domain:jobs',
-    pattern: RegExp(
-      r'(?:^|\.)(indeed|glassdoor|ziprecruiter|monster|wellfound|greenhouse|'
-      r'lever|workday|myworkdayjobs|ashbyhq|careers|jobs|recruiting)\.',
-      caseSensitive: false,
-    ),
+    pattern: RegExp(_jobsDomainPattern, caseSensitive: false),
   ),
   _KeywordRule(
     category: SenderCategory.finance,
     weight: 0.72,
     signal: 'domain:finance',
-    pattern: RegExp(
-      r'(?:^|\.)(paypal|stripe|venmo|chase|bankofamerica|wellsfargo|citi|'
-      r'americanexpress|amex|wise|coinbase|fidelity|schwab|vanguard|mint|'
-      r'quickbooks|billing|invoice)\.',
-      caseSensitive: false,
-    ),
+    pattern: RegExp(_financeDomainPattern, caseSensitive: false),
   ),
   _KeywordRule(
     category: SenderCategory.travel,
     weight: 0.72,
     signal: 'domain:travel',
-    pattern: RegExp(
-      r'(?:^|\.)(united|delta|aa|southwest|jetblue|airbnb|booking|expedia|'
-      r'kayak|hotels|marriott|hilton|uber|lyft|tripit|skyscanner|ryanair|'
-      r'lufthansa)\.',
-      caseSensitive: false,
-    ),
+    pattern: RegExp(_travelDomainPattern, caseSensitive: false),
   ),
   _KeywordRule(
     category: SenderCategory.newsletters,
     weight: 0.65,
     signal: 'domain:newsletter',
-    pattern: RegExp(
-      r'(?:^|\.)(substack|beehiiv|ghost|buttondown|convertkit|revue|news|'
-      r'newsletter|digest|editorial|morningbrew|theskimm)\.',
-      caseSensitive: false,
-    ),
+    pattern: RegExp(_newsletterDomainPattern, caseSensitive: false),
   ),
   _KeywordRule(
     category: SenderCategory.promotions,
     weight: 0.58,
     signal: 'domain:promo',
-    pattern: RegExp(
-      r'(?:^|\.)(promo|deals|offers|shop|store|retail|marketing|sales|'
-      r'outlet|clearance|boutique|coupons)\.',
-      caseSensitive: false,
-    ),
+    pattern: RegExp(_promoDomainPattern, caseSensitive: false),
   ),
   _KeywordRule(
     category: SenderCategory.productUpdates,
     weight: 0.65,
     signal: 'domain:product_updates',
-    pattern: RegExp(
-      r'(?:^|\.)(github|gitlab|linear|figma|notion|vercel|atlassian|slack|'
-      r'dropbox|cloudflare|heroku|sentry|changelog|updates|status)\.',
-      caseSensitive: false,
-    ),
+    pattern: RegExp(_productUpdatesDomainPattern, caseSensitive: false),
   ),
   _KeywordRule(
     category: SenderCategory.forums,
     weight: 0.70,
     signal: 'domain:forums',
-    pattern: RegExp(
-      r'(?:^|\.)(googlegroups|groups\.io|discourse|mailman|lists|forum|'
-      r'forums|community)\.',
-      caseSensitive: false,
-    ),
+    pattern: RegExp(_forumsDomainPattern, caseSensitive: false),
   ),
 ];
 
@@ -528,92 +521,92 @@ final List<_KeywordRule> _listIdRules = <_KeywordRule>[
   ),
 ];
 
+const _promoSubjectPattern =
+    r'(?:\b\d+%\s*off\b|\bflash\s+sale\b|\bcoupon\b|\bpromo\s*code\b|'
+    r'\bdiscount\b|\blimited\s+time\b|\bshop\s+now\b|\bclearance\b|'
+    r'\bblack\s+friday\b|\bfree\s+shipping\b|\bsave\s+\$?\d+)';
+
+const _newsletterSubjectPattern =
+    r'(?:\bnewsletter\b|\bweekly\s+digest\b|\bdaily\s+digest\b|'
+    r'\bmorning\s+briefing\b|\bissue\s*#?\d+\b|\bedition\s*#?\d+\b|'
+    r'\broundup\b|\bthis\s+week\s+in\b)';
+
+const _jobsSubjectPattern =
+    r'(?:\bnew\s+jobs?\b|\bjob\s+alert\b|\bjobs\s+matching\b|'
+    r'\bnow\s+hiring\b|\bopen\s+role\b|\bcareer\s+opportunit|'
+    r'\binterview\s+invitation\b|\brecruiter\b)';
+
+const _financeSubjectPattern =
+    r'(?:\byour\s+receipt\b|\binvoice\s*#?\d*\b|\bstatement\s+ready\b|'
+    r'\bpayment\s+received\b|\bpayment\s+due\b|\btransaction\s+alert\b|'
+    r'\bbank\s+alert\b|\bdirect\s+deposit\b|\btax\s+document\b)';
+
+const _travelSubjectPattern =
+    r'(?:\bitinerary\b|\bboarding\s+pass\b|\bflight\s+confirmation\b|'
+    r'\bcheck-?in\s+open\b|\bhotel\s+reservation\b|\bbooking\s+confirmation\b'
+    r'|\bgate\s+change\b|\be-ticket\b)';
+
+const _productUpdatesSubjectPattern =
+    r'(?:\bchangelog\b|\brelease\s+notes\b|\bwhat.?s\s+new\b|'
+    r'\bnew\s+feature\b|\bproduct\s+update\b|\bscheduled\s+maintenance\b|'
+    r'\bapi\s+deprecation\b|\bv\d+\.\d+)';
+
+const _socialSubjectPattern =
+    r'(?:\bliked\s+your\b|\bcommented\s+on\b|\bmentioned\s+you\b|'
+    r'\bstarted\s+following\b|\bnew\s+follower\b|\bconnection\s+request\b|'
+    r'\bsent\s+you\s+a\s+message\b|\bfriend\s+request\b)';
+
+const _forumsSubjectPattern =
+    r'(?:^\s*(?:re:\s*)?\[[a-z0-9_.\-]+\]|\bdigest\s+for\b|\bnew\s+topic\b|'
+    r'\bmailing\s+list\b|\bposted\s+in\b)';
+
 final List<_KeywordRule> _subjectRules = <_KeywordRule>[
   _KeywordRule(
     category: SenderCategory.promotions,
     weight: 0.55,
     signal: 'subject:promotions',
-    pattern: RegExp(
-      r'(?:\b\d+%\s*off\b|\bflash\s+sale\b|\bcoupon\b|\bpromo\s*code\b|'
-      r'\bdiscount\b|\blimited\s+time\b|\bshop\s+now\b|\bclearance\b|'
-      r'\bblack\s+friday\b|\bfree\s+shipping\b|\bsave\s+\$?\d+)',
-      caseSensitive: false,
-    ),
+    pattern: RegExp(_promoSubjectPattern, caseSensitive: false),
   ),
   _KeywordRule(
     category: SenderCategory.newsletters,
     weight: 0.55,
     signal: 'subject:newsletters',
-    pattern: RegExp(
-      r'(?:\bnewsletter\b|\bweekly\s+digest\b|\bdaily\s+digest\b|'
-      r'\bmorning\s+briefing\b|\bissue\s*#?\d+\b|\bedition\s*#?\d+\b|'
-      r'\broundup\b|\bthis\s+week\s+in\b)',
-      caseSensitive: false,
-    ),
+    pattern: RegExp(_newsletterSubjectPattern, caseSensitive: false),
   ),
   _KeywordRule(
     category: SenderCategory.jobAlerts,
     weight: 0.55,
     signal: 'subject:jobAlerts',
-    pattern: RegExp(
-      r'(?:\bnew\s+jobs?\b|\bjob\s+alert\b|\bjobs\s+matching\b|'
-      r'\bnow\s+hiring\b|\bopen\s+role\b|\bcareer\s+opportunit|'
-      r'\binterview\s+invitation\b|\brecruiter\b)',
-      caseSensitive: false,
-    ),
+    pattern: RegExp(_jobsSubjectPattern, caseSensitive: false),
   ),
   _KeywordRule(
     category: SenderCategory.finance,
     weight: 0.55,
     signal: 'subject:finance',
-    pattern: RegExp(
-      r'(?:\byour\s+receipt\b|\binvoice\s*#?\d*\b|\bstatement\s+ready\b|'
-      r'\bpayment\s+received\b|\bpayment\s+due\b|\btransaction\s+alert\b|'
-      r'\bbank\s+alert\b|\bdirect\s+deposit\b|\btax\s+document\b)',
-      caseSensitive: false,
-    ),
+    pattern: RegExp(_financeSubjectPattern, caseSensitive: false),
   ),
   _KeywordRule(
     category: SenderCategory.travel,
     weight: 0.55,
     signal: 'subject:travel',
-    pattern: RegExp(
-      r'(?:\bitinerary\b|\bboarding\s+pass\b|\bflight\s+confirmation\b|'
-      r'\bcheck-?in\s+open\b|\bhotel\s+reservation\b|\bbooking\s+confirmation\b'
-      r'|\bgate\s+change\b|\be-ticket\b)',
-      caseSensitive: false,
-    ),
+    pattern: RegExp(_travelSubjectPattern, caseSensitive: false),
   ),
   _KeywordRule(
     category: SenderCategory.productUpdates,
     weight: 0.55,
     signal: 'subject:productUpdates',
-    pattern: RegExp(
-      r'(?:\bchangelog\b|\brelease\s+notes\b|\bwhat.?s\s+new\b|'
-      r'\bnew\s+feature\b|\bproduct\s+update\b|\bscheduled\s+maintenance\b|'
-      r'\bapi\s+deprecation\b|\bv\d+\.\d+)',
-      caseSensitive: false,
-    ),
+    pattern: RegExp(_productUpdatesSubjectPattern, caseSensitive: false),
   ),
   _KeywordRule(
     category: SenderCategory.social,
     weight: 0.55,
     signal: 'subject:social',
-    pattern: RegExp(
-      r'(?:\bliked\s+your\b|\bcommented\s+on\b|\bmentioned\s+you\b|'
-      r'\bstarted\s+following\b|\bnew\s+follower\b|\bconnection\s+request\b|'
-      r'\bsent\s+you\s+a\s+message\b|\bfriend\s+request\b)',
-      caseSensitive: false,
-    ),
+    pattern: RegExp(_socialSubjectPattern, caseSensitive: false),
   ),
   _KeywordRule(
     category: SenderCategory.forums,
     weight: 0.55,
     signal: 'subject:forums',
-    pattern: RegExp(
-      r'(?:^\s*(?:re:\s*)?\[[a-z0-9_.\-]+\]|\bdigest\s+for\b|\bnew\s+topic\b|'
-      r'\bmailing\s+list\b|\bposted\s+in\b)',
-      caseSensitive: false,
-    ),
+    pattern: RegExp(_forumsSubjectPattern, caseSensitive: false),
   ),
 ];

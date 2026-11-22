@@ -204,12 +204,12 @@ final class InboxAnalysisEngine {
         refinedSenders.add(sender);
       } else {
         changed = true;
-        final updatedSignals = <String>{
+        final signalSet = <String>{
           ...sender.matchedSignals,
           ...refined.matchedSignals,
           'adapter:on_device_ai',
-        }.toList();
-        updatedSignals.sort();
+        };
+        final updatedSignals = signalSet.toList()..sort();
         refinedSenders.add(
           sender.copyWith(
             detectedCategory: refined.category,
@@ -355,9 +355,7 @@ InboxAnalysisResult _analyzeHeaders({
     final rawRate = messageCount / (effectiveSpanDays / 30.0);
     final emailsPerMonth = (rawRate * 100).round() / 100.0;
 
-    final mergedUnsubscribe = mergeParsedUnsubscribe(
-      group.unsubscribeEntries,
-    );
+    final mergedUnsubscribe = mergeParsedUnsubscribe(group.unsubscribeEntries);
     final classification = analyzer.classifyWithConfidence(group.headers);
     final primaryAddress = group.latestAddress ?? '';
 
@@ -420,21 +418,23 @@ InboxAnalysisResult _finalizeResult({
   required bool ranInIsolate,
   required DateTime analyzedAt,
 }) {
-  final recomputed = senders
-      .map(
-        (sender) => sender.copyWith(
-          noiseContribution: _computeSenderNoiseContribution(
-            category: sender.effectiveCategory,
-            emailsPerMonth: sender.emailsPerMonth,
-            messageCount: sender.messageCount,
-            hasUnsubscribe: sender.unsubscribeInfo.hasAny,
-            hasBulkPrecedence: sender.matchedSignals.any(
-              (signal) => signal.startsWith('precedence:'),
-            ),
-          ),
+  final recomputed = <SenderAnalysis>[];
+  for (final sender in senders) {
+    final hasBulk = sender.matchedSignals.any(
+      (signal) => signal.startsWith('precedence:'),
+    );
+    recomputed.add(
+      sender.copyWith(
+        noiseContribution: _computeSenderNoiseContribution(
+          category: sender.effectiveCategory,
+          emailsPerMonth: sender.emailsPerMonth,
+          messageCount: sender.messageCount,
+          hasUnsubscribe: sender.unsubscribeInfo.hasAny,
+          hasBulkPrecedence: hasBulk,
         ),
-      )
-      .toList();
+      ),
+    );
+  }
   recomputed.sort((a, b) {
     final byNoise = b.noiseContribution.compareTo(a.noiseContribution);
     if (byNoise != 0) {
@@ -451,16 +451,15 @@ InboxAnalysisResult _finalizeResult({
     return a.senderKey.compareTo(b.senderKey);
   });
 
-  final topTen = recomputed
-      .take(InboxAnalysisEngine.maxTopNoisiestSenders)
-      .toList(growable: false);
+  const maxTop = InboxAnalysisEngine.maxTopNoisiestSenders;
+  final topTen = recomputed.take(maxTop).toList(growable: false);
   final noiseScore = _computeInboxNoiseScore(
     totalMessages: totalMessages,
     senders: recomputed,
   );
-  final aggregates = recomputed
-      .map((sender) => sender.toAggregate())
-      .toList(growable: false);
+  final aggregates = <SenderAggregate>[
+    for (final sender in recomputed) sender.toAggregate(),
+  ];
 
   return InboxAnalysisResult(
     totalMessages: totalMessages,
