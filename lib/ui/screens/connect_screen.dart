@@ -47,10 +47,19 @@ class ConnectScreen extends StatefulWidget {
 }
 
 class _ConnectScreenState extends State<ConnectScreen> {
-  late final GuideRepository _repository;
-  late final WizardProgressStore _progressStore;
-  late final LinkOpener _linkOpener;
-  late final MailboxConnectionTester _connectionTester;
+  final GuideRepository _defaultRepository = GuideRepository();
+  final WizardProgressStore _defaultProgressStore = FileWizardProgressStore();
+  final LinkOpener _defaultLinkOpener = const UrlLauncherLinkOpener();
+  final MailboxConnectionTester _defaultConnectionTester =
+      ImapMailboxConnectionTester();
+
+  GuideRepository get _repository =>
+      widget.guideRepository ?? _defaultRepository;
+  WizardProgressStore get _progressStore =>
+      widget.progressStore ?? _defaultProgressStore;
+  LinkOpener get _linkOpener => widget.linkOpener ?? _defaultLinkOpener;
+  MailboxConnectionTester get _connectionTester =>
+      widget.connectionTester ?? _defaultConnectionTester;
 
   ProviderGuideCatalog? _catalog;
   ProviderGuide? _activeGuide;
@@ -61,11 +70,6 @@ class _ConnectScreenState extends State<ConnectScreen> {
   @override
   void initState() {
     super.initState();
-    _repository = widget.guideRepository ?? GuideRepository();
-    _progressStore = widget.progressStore ?? FileWizardProgressStore();
-    _linkOpener = widget.linkOpener ?? const UrlLauncherLinkOpener();
-    _connectionTester =
-        widget.connectionTester ?? ImapMailboxConnectionTester();
     unawaited(_initialize());
   }
 

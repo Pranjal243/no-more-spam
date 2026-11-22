@@ -348,6 +348,7 @@ class _DisabledComingSoonTile extends StatelessWidget {
 
     return Semantics(
       key: const Key('provider_tile_coming_soon'),
+      container: true,
       button: true,
       enabled: false,
       excludeSemantics: true,

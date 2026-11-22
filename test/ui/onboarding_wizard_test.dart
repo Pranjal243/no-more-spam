@@ -92,6 +92,8 @@ void main() {
         .setMockMethodCallHandler(SystemChannels.platform, null);
   });
 
+  var shellInstanceId = 0;
+
   Widget buildApp({
     required InMemoryWizardProgressStore progressStore,
     required _RecordingLinkOpener linkOpener,
@@ -99,6 +101,7 @@ void main() {
     OnboardingSessionController? sessionController,
     ThemeMode themeMode = ThemeMode.light,
   }) {
+    shellInstanceId += 1;
     return MaterialApp(
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
@@ -106,6 +109,7 @@ void main() {
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: AppShell(
+        key: ValueKey<int>(shellInstanceId),
         guideRepository: GuideRepository(),
         progressStore: progressStore,
         linkOpener: linkOpener,
@@ -115,11 +119,26 @@ void main() {
     );
   }
 
+  Future<void> pumpUntilLoaded(WidgetTester tester) async {
+    for (var i = 0; i < 50; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+      if (find.byType(CircularProgressIndicator).evaluate().isEmpty) {
+        break;
+      }
+    }
+    await tester.pumpAndSettle();
+  }
+
   group('Step 3 Setup Wizard UI', () {
     testWidgets('every bundled guide renders every step end-to-end', (
       tester,
     ) async {
-      final catalog = await GuideRepository().loadBundled();
+      final catalog = (await tester.runAsync(
+        () => GuideRepository().loadBundled(),
+      ))!;
 
       for (final guide in catalog.providers) {
         final progressStore = InMemoryWizardProgressStore();
@@ -133,7 +152,7 @@ void main() {
             connectionTester: connectionTester,
           ),
         );
-        await tester.pumpAndSettle();
+        await pumpUntilLoaded(tester);
 
         await tester.ensureVisible(
           find.byKey(Key('provider_tile_${guide.id}')),
@@ -185,6 +204,7 @@ void main() {
           await tester.tap(find.byKey(const Key('wizard_back_button')));
           await tester.pumpAndSettle();
         }
+        await tester.ensureVisible(find.byKey(const Key('start_setup_button')));
         expect(find.byKey(const Key('start_setup_button')), findsOneWidget);
       }
     });
@@ -203,7 +223,7 @@ void main() {
           connectionTester: connectionTester,
         ),
       );
-      await tester.pumpAndSettle();
+      await pumpUntilLoaded(tester);
 
       await tester.enterText(
         find.byKey(const Key('provider_email_field')),
@@ -268,7 +288,7 @@ void main() {
           connectionTester: connectionTester,
         ),
       );
-      await tester.pumpAndSettle();
+      await pumpUntilLoaded(tester);
 
       await tester.ensureVisible(
         find.byKey(const Key('wizard_input_email_field')),
@@ -332,7 +352,9 @@ void main() {
     testWidgets('maps typed IMAP exceptions to friendly localized messages', (
       tester,
     ) async {
-      final catalog = await GuideRepository().loadBundled();
+      final catalog = (await tester.runAsync(
+        () => GuideRepository().loadBundled(),
+      ))!;
       final gmail = catalog.byId('gmail_imap')!;
       final icloud = catalog.byId('icloud_imap')!;
 
@@ -355,7 +377,7 @@ void main() {
             connectionTester: connectionTester,
           ),
         );
-        await tester.pumpAndSettle();
+        await pumpUntilLoaded(tester);
 
         await tester.ensureVisible(
           find.byKey(const Key('wizard_input_email_field')),
@@ -435,7 +457,7 @@ void main() {
           themeMode: ThemeMode.dark,
         ),
       );
-      await tester.pumpAndSettle();
+      await pumpUntilLoaded(tester);
 
       expect(find.text('Step 3 of 4'), findsOneWidget);
       expect(find.text('Yahoo app password tips'), findsOneWidget);
@@ -462,7 +484,7 @@ void main() {
           sessionController: session,
         ),
       );
-      await tester.pumpAndSettle();
+      await pumpUntilLoaded(tester);
 
       await tester.tap(find.text('Finish'));
       await tester.pumpAndSettle();

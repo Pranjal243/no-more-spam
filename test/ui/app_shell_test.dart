@@ -2,13 +2,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inbox_reset/app.dart';
 
+Future<void> _pumpUntilLoaded(WidgetTester tester) async {
+  for (var i = 0; i < 50; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump();
+    if (find.byType(CircularProgressIndicator).evaluate().isEmpty) {
+      break;
+    }
+  }
+  await tester.pumpAndSettle();
+}
+
 void main() {
   group('InboxResetApp shell', () {
     testWidgets('navigates between Connect, Review, and Finish tabs', (
       tester,
     ) async {
       await tester.pumpWidget(InboxResetApp());
-      await tester.pumpAndSettle();
+      await _pumpUntilLoaded(tester);
 
       expect(find.text('Connect a Mailbox'), findsOneWidget);
 

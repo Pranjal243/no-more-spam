@@ -33,8 +33,12 @@ class FinishScreen extends StatefulWidget {
 }
 
 class _FinishScreenState extends State<FinishScreen> {
-  late final GuideRepository _repository;
-  late final LinkOpener _linkOpener;
+  final GuideRepository _defaultRepository = GuideRepository();
+  final LinkOpener _defaultLinkOpener = const UrlLauncherLinkOpener();
+
+  GuideRepository get _repository =>
+      widget.guideRepository ?? _defaultRepository;
+  LinkOpener get _linkOpener => widget.linkOpener ?? _defaultLinkOpener;
 
   ProviderGuideCatalog? _catalog;
   ProviderGuide? _selectedGuide;
@@ -43,8 +47,6 @@ class _FinishScreenState extends State<FinishScreen> {
   @override
   void initState() {
     super.initState();
-    _repository = widget.guideRepository ?? GuideRepository();
-    _linkOpener = widget.linkOpener ?? const UrlLauncherLinkOpener();
     widget.sessionController?.addListener(_onSessionChanged);
     unawaited(_loadGuides());
   }

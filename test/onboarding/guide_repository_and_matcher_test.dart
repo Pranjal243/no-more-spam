@@ -293,7 +293,7 @@ void main() {
       await tester.testAndSave(
         guide: liveGuide,
         email: 'alice@icloud.com',
-        appPassword: '  abcd-efgh ijkl-mnop\n',
+        appPassword: '  abcd - efgh - ijkl - mnop\n',
       );
 
       final saved = await credStore.read('icloud_imap');
