@@ -225,6 +225,9 @@ void main() {
     testWidgets(
         'auto-detects domain, keeps coming-soon disabled, opens bottom sheet',
         (tester) async {
+      final semanticsHandle = tester.ensureSemantics();
+      addTearDown(semanticsHandle.dispose);
+
       final progressStore = InMemoryWizardProgressStore();
       final linkOpener = _RecordingLinkOpener();
       final connectionTester = _FakeConnectionTester();
@@ -268,13 +271,11 @@ void main() {
         findsOneWidget,
       );
 
-      final semanticsHandle = tester.ensureSemantics();
-      addTearDown(semanticsHandle.dispose);
-
       final comingSoonFinder = find.byKey(
         const Key('provider_tile_coming_soon'),
       );
       await tester.ensureVisible(comingSoonFinder);
+      await tester.pump();
       final node = tester.getSemantics(comingSoonFinder);
       final data = node.getSemanticsData();
       expect(data.flagsCollection.isEnabled, Tristate.isFalse);
