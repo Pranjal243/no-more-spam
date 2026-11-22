@@ -305,39 +305,42 @@ class _GuideWizardScreenState extends State<GuideWizardScreen> {
               ),
             ),
             Expanded(
-              child: ListView(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.all(20),
-                children: <Widget>[
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Container(
-                      width: 52,
-                      height: 52,
-                      decoration: BoxDecoration(
-                        color: colors.primaryContainer,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Icon(
-                        guideIconForName(step.icon),
-                        size: 28,
-                        color: colors.onPrimaryContainer,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        width: 52,
+                        height: 52,
+                        decoration: BoxDecoration(
+                          color: colors.primaryContainer,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Icon(
+                          guideIconForName(step.icon),
+                          size: 28,
+                          color: colors.onPrimaryContainer,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    widget.guide.displayName,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: colors.onSurfaceVariant,
+                    const SizedBox(height: 16),
+                    Text(
+                      widget.guide.displayName,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(step.title, style: theme.textTheme.headlineSmall),
-                  const SizedBox(height: 10),
-                  Text(step.body, style: theme.textTheme.bodyLarge),
-                  const SizedBox(height: 20),
-                  _buildStepBody(step, l10n, theme),
-                ],
+                    const SizedBox(height: 4),
+                    Text(step.title, style: theme.textTheme.headlineSmall),
+                    const SizedBox(height: 10),
+                    Text(step.body, style: theme.textTheme.bodyLarge),
+                    const SizedBox(height: 20),
+                    _buildStepBody(step, l10n, theme),
+                  ],
+                ),
               ),
             ),
             if (step.type != GuideStepType.input)

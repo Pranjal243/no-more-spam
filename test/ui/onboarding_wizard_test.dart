@@ -132,6 +132,19 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> pumpUntilFound(WidgetTester tester, Finder finder) async {
+    for (var i = 0; i < 50; i++) {
+      if (finder.evaluate().isNotEmpty) {
+        break;
+      }
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+  }
+
   group('Step 3 Setup Wizard UI', () {
     testWidgets('every bundled guide renders every step end-to-end', (
       tester,
@@ -255,6 +268,9 @@ void main() {
         findsOneWidget,
       );
 
+      final semanticsHandle = tester.ensureSemantics();
+      addTearDown(semanticsHandle.dispose);
+
       final comingSoonFinder = find.byKey(
         const Key('provider_tile_coming_soon'),
       );
@@ -267,6 +283,7 @@ void main() {
       await tester.tap(find.byKey(const Key('why_need_this_button')));
       await tester.pumpAndSettle();
       expect(find.text('Why use an app password?'), findsOneWidget);
+      await tester.ensureVisible(find.text('Got it'));
       await tester.tap(find.text('Got it'));
       await tester.pumpAndSettle();
     });
@@ -487,7 +504,10 @@ void main() {
       await pumpUntilLoaded(tester);
 
       await tester.tap(find.text('Finish'));
-      await tester.pumpAndSettle();
+      await pumpUntilFound(
+        tester,
+        find.byKey(const Key('finish_open_revoke_link_button')),
+      );
 
       await tester.ensureVisible(
         find.byKey(const Key('finish_open_revoke_link_button')),

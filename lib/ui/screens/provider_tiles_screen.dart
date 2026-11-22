@@ -80,7 +80,7 @@ class _ProviderTilesScreenState extends State<ProviderTilesScreen> {
       builder: (sheetContext) {
         final theme = Theme.of(sheetContext);
         return SafeArea(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -136,112 +136,117 @@ class _ProviderTilesScreenState extends State<ProviderTilesScreen> {
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 560),
-        child: ListView(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
-          children: <Widget>[
-            Row(
-              children: <Widget>[
-                Icon(
-                  Icons.lock_outline,
-                  color: colors.primary,
-                  semanticLabel: l10n.privacyBadgeLabel,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    l10n.privacyBadgeLabel,
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: colors.primary,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  Icon(
+                    Icons.lock_outline,
+                    color: colors.primary,
+                    semanticLabel: l10n.privacyBadgeLabel,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      l10n.privacyBadgeLabel,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: colors.primary,
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text(
-              l10n.connectPlaceholderTitle,
-              style: theme.textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              l10n.connectPlaceholderBody,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: colors.onSurfaceVariant,
+                ],
               ),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              key: const Key('provider_email_field'),
-              controller: _emailController,
-              keyboardType: TextInputType.emailAddress,
-              autocorrect: false,
-              autofillHints: const <String>[AutofillHints.email],
-              textInputAction: TextInputAction.done,
-              onChanged: _onEmailChanged,
-              decoration: InputDecoration(
-                labelText: l10n.connectEmailLabel,
-                hintText: l10n.connectEmailHint,
-                border: const OutlineInputBorder(),
-                prefixIcon: const Icon(Icons.email_outlined),
-                helperText: matchedGuide == null
-                    ? null
-                    : l10n.connectMatchedProviderHint(matchedGuide.displayName),
-              ),
-            ),
-            const SizedBox(height: 16),
-            for (final guide in widget.catalog.providers) ...<Widget>[
-              _ProviderTileCard(
-                key: Key('provider_tile_${guide.id}'),
-                guide: guide,
-                selected: _selectedProviderId == guide.id,
-                onTap: () {
-                  setState(() {
-                    _selectedProviderId = guide.id;
-                  });
-                },
-              ),
-              const SizedBox(height: 10),
-            ],
-            _DisabledComingSoonTile(
-              title: l10n.connectMoreComingSoonTitle,
-              subtitle: l10n.connectMoreComingSoonSubtitle,
-            ),
-            const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                key: const Key('why_need_this_button'),
-                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                onPressed: _showWhySheet,
-                icon: const Icon(Icons.info_outline),
-                label: Text(l10n.connectWhyNeedThisLabel),
-              ),
-            ),
-            const SizedBox(height: 12),
-            FilledButton(
-              key: const Key('start_setup_button'),
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(52),
-              ),
-              onPressed: selectedGuide == null
-                  ? null
-                  : () => widget.onStartGuide(
-                        selectedGuide,
-                        _emailController.text.trim(),
-                      ),
-              child: Text(l10n.connectStartSetupButton),
-            ),
-            if (selectedGuide == null) ...<Widget>[
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               Text(
-                l10n.connectSelectProviderPrompt,
-                style: theme.textTheme.bodySmall?.copyWith(
+                l10n.connectPlaceholderTitle,
+                style: theme.textTheme.headlineSmall,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                l10n.connectPlaceholderBody,
+                style: theme.textTheme.bodyMedium?.copyWith(
                   color: colors.onSurfaceVariant,
                 ),
-                textAlign: TextAlign.center,
               ),
+              const SizedBox(height: 16),
+              TextField(
+                key: const Key('provider_email_field'),
+                controller: _emailController,
+                keyboardType: TextInputType.emailAddress,
+                autocorrect: false,
+                autofillHints: const <String>[AutofillHints.email],
+                textInputAction: TextInputAction.done,
+                onChanged: _onEmailChanged,
+                decoration: InputDecoration(
+                  labelText: l10n.connectEmailLabel,
+                  hintText: l10n.connectEmailHint,
+                  border: const OutlineInputBorder(),
+                  prefixIcon: const Icon(Icons.email_outlined),
+                  helperText: matchedGuide == null
+                      ? null
+                      : l10n.connectMatchedProviderHint(
+                          matchedGuide.displayName,
+                        ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              for (final guide in widget.catalog.providers) ...<Widget>[
+                _ProviderTileCard(
+                  key: Key('provider_tile_${guide.id}'),
+                  guide: guide,
+                  selected: _selectedProviderId == guide.id,
+                  onTap: () {
+                    setState(() {
+                      _selectedProviderId = guide.id;
+                    });
+                  },
+                ),
+                const SizedBox(height: 10),
+              ],
+              _DisabledComingSoonTile(
+                title: l10n.connectMoreComingSoonTitle,
+                subtitle: l10n.connectMoreComingSoonSubtitle,
+              ),
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  key: const Key('why_need_this_button'),
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                  onPressed: _showWhySheet,
+                  icon: const Icon(Icons.info_outline),
+                  label: Text(l10n.connectWhyNeedThisLabel),
+                ),
+              ),
+              const SizedBox(height: 12),
+              FilledButton(
+                key: const Key('start_setup_button'),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                ),
+                onPressed: selectedGuide == null
+                    ? null
+                    : () => widget.onStartGuide(
+                          selectedGuide,
+                          _emailController.text.trim(),
+                        ),
+                child: Text(l10n.connectStartSetupButton),
+              ),
+              if (selectedGuide == null) ...<Widget>[
+                const SizedBox(height: 8),
+                Text(
+                  l10n.connectSelectProviderPrompt,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

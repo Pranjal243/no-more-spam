@@ -120,53 +120,56 @@ class _FinishScreenState extends State<FinishScreen> {
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 560),
-        child: ListView(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
-          children: <Widget>[
-            Icon(
-              Icons.cleaning_services_outlined,
-              size: 44,
-              color: colors.primary,
-              semanticLabel: l10n.finishPlaceholderTitle,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              l10n.finishPlaceholderTitle,
-              style: theme.textTheme.headlineSmall,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              l10n.finishPlaceholderBody,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: colors.onSurfaceVariant,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Icon(
+                Icons.cleaning_services_outlined,
+                size: 44,
+                color: colors.primary,
+                semanticLabel: l10n.finishPlaceholderTitle,
               ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 20),
-            if (activeGuide != null)
-              FinishCleanupTile(
-                guide: activeGuide,
-                linkOpener: _linkOpener,
-                availableGuides: providers,
-                onSelectGuide: (guide) {
-                  setState(() {
-                    _selectedGuide = guide;
-                  });
-                },
+              const SizedBox(height: 12),
+              Text(
+                l10n.finishPlaceholderTitle,
+                style: theme.textTheme.headlineSmall,
+                textAlign: TextAlign.center,
               ),
-            const SizedBox(height: 16),
-            if (widget.sessionController != null)
-              OutlinedButton.icon(
-                key: const Key('finish_wipe_local_data_button'),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(52),
+              const SizedBox(height: 6),
+              Text(
+                l10n.finishPlaceholderBody,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
                 ),
-                onPressed: _wiping ? null : _wipeLocalData,
-                icon: const Icon(Icons.delete_sweep_outlined),
-                label: Text(l10n.finishWipeButtonLabel),
+                textAlign: TextAlign.center,
               ),
-          ],
+              const SizedBox(height: 20),
+              if (activeGuide != null)
+                FinishCleanupTile(
+                  guide: activeGuide,
+                  linkOpener: _linkOpener,
+                  availableGuides: providers,
+                  onSelectGuide: (guide) {
+                    setState(() {
+                      _selectedGuide = guide;
+                    });
+                  },
+                ),
+              const SizedBox(height: 16),
+              if (widget.sessionController != null)
+                OutlinedButton.icon(
+                  key: const Key('finish_wipe_local_data_button'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                  ),
+                  onPressed: _wiping ? null : _wipeLocalData,
+                  icon: const Icon(Icons.delete_sweep_outlined),
+                  label: Text(l10n.finishWipeButtonLabel),
+                ),
+            ],
+          ),
         ),
       ),
     );
