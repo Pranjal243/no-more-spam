@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
+import 'analysis/analysis_models.dart';
+import 'analysis/inbox_analysis_engine.dart';
+import 'core/models/message_header.dart';
 import 'core/theme/app_theme.dart';
+import 'data/local_sync_state_store.dart';
 import 'l10n/app_localizations.dart';
 import 'onboarding/guide_repository.dart';
 import 'onboarding/link_opener.dart';
@@ -8,6 +12,7 @@ import 'onboarding/mailbox_connection_tester.dart';
 import 'onboarding/onboarding_session.dart';
 import 'onboarding/wizard_progress_store.dart';
 import 'providers/provider_registry.dart';
+import 'ui/review/review_dashboard_controller.dart';
 import 'ui/shell/app_shell.dart';
 
 /// Root widget for InboxReset.
@@ -20,6 +25,13 @@ class InboxResetApp extends StatelessWidget {
     this.linkOpener,
     this.connectionTester,
     this.sessionController,
+    this.aggregateStore,
+    this.reviewController,
+    this.analysisEngine = const InboxAnalysisEngine(),
+    this.scanMailbox,
+    this.onOpenStillReceiving,
+    this.onOpenDeletionGuide,
+    this.onProceedUnsubscribe,
     super.key,
   }) : providerRegistry = providerRegistry ?? ProviderRegistry.withDefaults();
 
@@ -41,6 +53,27 @@ class InboxResetApp extends StatelessWidget {
   /// Optional onboarding session controller override.
   final OnboardingSessionController? sessionController;
 
+  /// Optional persisted per-sender aggregate store.
+  final SenderAggregateStore? aggregateStore;
+
+  /// Optional Review flow controller override.
+  final ReviewDashboardController? reviewController;
+
+  /// Local analysis engine used by the shell review controller.
+  final InboxAnalysisEngine analysisEngine;
+
+  /// Optional local mailbox header scan callback invoked after connecting.
+  final Future<List<MessageHeader>> Function()? scanMailbox;
+
+  /// Optional callback opening Step 6 (Still receiving).
+  final VoidCallback? onOpenStillReceiving;
+
+  /// Optional callback opening Step 7 (Delete my account guide).
+  final void Function(SenderAnalysis? sender)? onOpenDeletionGuide;
+
+  /// Optional callback handed selected senders for Step 8 execution.
+  final void Function(List<SenderAnalysis> selected)? onProceedUnsubscribe;
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -56,6 +89,13 @@ class InboxResetApp extends StatelessWidget {
         linkOpener: linkOpener,
         connectionTester: connectionTester,
         sessionController: sessionController,
+        aggregateStore: aggregateStore,
+        reviewController: reviewController,
+        analysisEngine: analysisEngine,
+        scanMailbox: scanMailbox,
+        onOpenStillReceiving: onOpenStillReceiving,
+        onOpenDeletionGuide: onOpenDeletionGuide,
+        onProceedUnsubscribe: onProceedUnsubscribe,
       ),
     );
   }

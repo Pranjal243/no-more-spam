@@ -267,5 +267,341 @@
   "guideLoadErrorFallback": "Showing built-in offline guides.",
   "@guideLoadErrorFallback": {
     "description": "Notice when guides loaded from bundled copy."
+  },
+  "scanSummaryBadge": "Free Scan Summary",
+  "@scanSummaryBadge": {
+    "description": "Reassurance badge on the free post-scan summary screen."
+  },
+  "scanSummaryTitle": "Your Inbox Snapshot",
+  "@scanSummaryTitle": {
+    "description": "Heading on the free post-scan summary screen."
+  },
+  "scanSummarySubtitle": "Analyzed locally on your device. This summary is always free.",
+  "@scanSummarySubtitle": {
+    "description": "Subtitle on the free post-scan summary screen."
+  },
+  "scanSummarySubscriptionsFound": "Subscriptions found",
+  "@scanSummarySubscriptionsFound": {
+    "description": "Label for total subscriptions found metric card."
+  },
+  "scanSummaryMonthlyEmails": "Est. emails / month",
+  "@scanSummaryMonthlyEmails": {
+    "description": "Label for estimated monthly emails metric card."
+  },
+  "scanSummaryNoiseScore": "Noise Score",
+  "@scanSummaryNoiseScore": {
+    "description": "Label for inbox Noise Score metric card."
+  },
+  "scanSummaryTopSendersHeading": "Top 5 noisiest senders",
+  "@scanSummaryTopSendersHeading": {
+    "description": "Section title above the top 5 senders list."
+  },
+  "scanSummaryReviewCta": "Review and unsubscribe",
+  "@scanSummaryReviewCta": {
+    "description": "Primary CTA button moving from Scan Summary into Review dashboard."
+  },
+  "reviewSummaryNoiseLabel": "Noise Score",
+  "@reviewSummaryNoiseLabel": {
+    "description": "Summary card label for Noise Score on Review dashboard."
+  },
+  "reviewSummarySendersLabel": "Senders found",
+  "@reviewSummarySendersLabel": {
+    "description": "Summary card label for total senders found on Review dashboard."
+  },
+  "reviewSummaryMonthlyLabel": "Emails / month",
+  "@reviewSummaryMonthlyLabel": {
+    "description": "Summary card label for monthly email volume on Review dashboard."
+  },
+  "reviewNoiseCalm": "Calm",
+  "@reviewNoiseCalm": {
+    "description": "Noise level band label for scores 0-24."
+  },
+  "reviewNoiseModerate": "Moderate",
+  "@reviewNoiseModerate": {
+    "description": "Noise level band label for scores 25-49."
+  },
+  "reviewNoiseNoisy": "Noisy",
+  "@reviewNoiseNoisy": {
+    "description": "Noise level band label for scores 50-74."
+  },
+  "reviewNoiseOverwhelming": "Overwhelming",
+  "@reviewNoiseOverwhelming": {
+    "description": "Noise level band label for scores 75-100."
+  },
+  "reviewStillReceivingTitle": "Still receiving",
+  "@reviewStillReceivingTitle": {
+    "description": "Prominent entry button/card title for Still receiving (Step 6)."
+  },
+  "reviewStillReceivingSubtitle": "Spot senders that keep emailing after you unsubscribed",
+  "@reviewStillReceivingSubtitle": {
+    "description": "Prominent entry card subtitle for Still receiving."
+  },
+  "reviewDeleteAccountTitle": "Delete my account",
+  "@reviewDeleteAccountTitle": {
+    "description": "Prominent entry button/card title for Delete my account guides (Step 7)."
+  },
+  "reviewDeleteAccountSubtitle": "Open step-by-step account-deletion guides",
+  "@reviewDeleteAccountSubtitle": {
+    "description": "Prominent entry card subtitle for Delete my account."
+  },
+  "reviewComingSoonNotice": "{featureName} opens in a later step.",
+  "@reviewComingSoonNotice": {
+    "description": "Notice shown when tapping placeholder entry points before Steps 6-8.",
+    "placeholders": {
+      "featureName": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewCategoryAll": "All",
+  "@reviewCategoryAll": {
+    "description": "Tab label showing all sender categories."
+  },
+  "categoryNewsletters": "Newsletters",
+  "@categoryNewsletters": {
+    "description": "Sender category label for newsletters."
+  },
+  "categoryPromotions": "Promotions",
+  "@categoryPromotions": {
+    "description": "Sender category label for promotions."
+  },
+  "categorySocial": "Social",
+  "@categorySocial": {
+    "description": "Sender category label for social notifications."
+  },
+  "categoryJobAlerts": "Job Alerts",
+  "@categoryJobAlerts": {
+    "description": "Sender category label for job alerts."
+  },
+  "categoryFinance": "Finance",
+  "@categoryFinance": {
+    "description": "Sender category label for finance & receipts."
+  },
+  "categoryTravel": "Travel",
+  "@categoryTravel": {
+    "description": "Sender category label for travel & itineraries."
+  },
+  "categoryProductUpdates": "Product Updates",
+  "@categoryProductUpdates": {
+    "description": "Sender category label for product updates."
+  },
+  "categoryForums": "Forums",
+  "@categoryForums": {
+    "description": "Sender category label for forums & mailing lists."
+  },
+  "categoryOther": "Other",
+  "@categoryOther": {
+    "description": "Sender category label for uncategorized senders."
+  },
+  "reviewSearchLabel": "Search senders",
+  "@reviewSearchLabel": {
+    "description": "Semantic and accessibility label for sender search field."
+  },
+  "reviewSearchHint": "Search senders, domains, or lists",
+  "@reviewSearchHint": {
+    "description": "Hint text inside sender search field."
+  },
+  "reviewClearSearchLabel": "Clear search",
+  "@reviewClearSearchLabel": {
+    "description": "Tooltip and semantic label for clearing search text."
+  },
+  "reviewSortLabel": "Sort senders",
+  "@reviewSortLabel": {
+    "description": "Label for sender list sort menu."
+  },
+  "sortNoisiest": "Noisiest first",
+  "@sortNoisiest": {
+    "description": "Sort option ordering by highest noise contribution."
+  },
+  "sortMostMessages": "Most emails",
+  "@sortMostMessages": {
+    "description": "Sort option ordering by highest message count."
+  },
+  "sortHighestFrequency": "Highest / month",
+  "@sortHighestFrequency": {
+    "description": "Sort option ordering by monthly email rate."
+  },
+  "sortMostRecent": "Most recent",
+  "@sortMostRecent": {
+    "description": "Sort option ordering by most recently received message."
+  },
+  "sortAlphabetical": "Name A–Z",
+  "@sortAlphabetical": {
+    "description": "Sort option ordering alphabetically."
+  },
+  "reviewKeepPromptHeadline": "Keep 1–2 favourites in {category}",
+  "@reviewKeepPromptHeadline": {
+    "description": "Prompt encouraging user to keep 1-2 favourites per category.",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewKeepPromptBodyZero": "Pick 1–2 senders you truly enjoy reading, then bulk-select the rest to unsubscribe.",
+  "@reviewKeepPromptBodyZero": {
+    "description": "Helper text when zero favourites are kept in the active category."
+  },
+  "reviewKeepPromptBodySome": "Keeping {keptCount} favourite. Ready to select the remaining {restCount} to unsubscribe.",
+  "@reviewKeepPromptBodySome": {
+    "description": "Helper text when 1-2 favourites are kept in the active category.",
+    "placeholders": {
+      "keptCount": {
+        "type": "int"
+      },
+      "restCount": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewKeepPromptBodyMany": "Keeping {keptCount} favourites (recommended: 1–2). You can still select the rest.",
+  "@reviewKeepPromptBodyMany": {
+    "description": "Helper text when more than 2 favourites are kept.",
+    "placeholders": {
+      "keptCount": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewBulkSelectRestLabel": "Bulk-select rest ({count})",
+  "@reviewBulkSelectRestLabel": {
+    "description": "Button label bulk-selecting remaining non-kept senders to unsubscribe.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewKeepButtonLabel": "Keep",
+  "@reviewKeepButtonLabel": {
+    "description": "Selection toggle label marking a sender as kept favourite."
+  },
+  "reviewUnsubscribeButtonLabel": "Unsubscribe",
+  "@reviewUnsubscribeButtonLabel": {
+    "description": "Selection toggle label marking a sender to unsubscribe."
+  },
+  "reviewEditCategoryTitle": "Edit category",
+  "@reviewEditCategoryTitle": {
+    "description": "Heading for category override picker sheet."
+  },
+  "reviewEditCategoryReset": "Reset to detected ({category})",
+  "@reviewEditCategoryReset": {
+    "description": "Option clearing local user category override.",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewSenderVolume": "{count} emails",
+  "@reviewSenderVolume": {
+    "description": "Message volume badge for a sender.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewSenderFrequency": "{rate}/mo",
+  "@reviewSenderFrequency": {
+    "description": "Estimated monthly frequency badge for a sender.",
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewSenderLastSeen": "Last: {date}",
+  "@reviewSenderLastSeen": {
+    "description": "Last seen date label for a sender.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "unsubscribeMethodOneClick": "One-click",
+  "@unsubscribeMethodOneClick": {
+    "description": "Label for RFC 8058 one-click unsubscribe."
+  },
+  "unsubscribeMethodHttps": "Web link",
+  "@unsubscribeMethodHttps": {
+    "description": "Label for HTTPS link unsubscribe."
+  },
+  "unsubscribeMethodMailto": "Email",
+  "@unsubscribeMethodMailto": {
+    "description": "Label for mailto unsubscribe."
+  },
+  "unsubscribeMethodNone": "No link",
+  "@unsubscribeMethodNone": {
+    "description": "Label when no List-Unsubscribe header exists."
+  },
+  "reviewStickySelectedCount": "{count} to unsubscribe",
+  "@reviewStickySelectedCount": {
+    "description": "Sticky bar count of senders selected to unsubscribe.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewStickyKeptCount": "{count} kept",
+  "@reviewStickyKeptCount": {
+    "description": "Sticky bar count of kept favourite senders.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewStickyClearLabel": "Clear",
+  "@reviewStickyClearLabel": {
+    "description": "Sticky bar button clearing unsubscribe selection."
+  },
+  "reviewStickyProceedLabel": "Unsubscribe ({count})",
+  "@reviewStickyProceedLabel": {
+    "description": "Sticky bar primary button showing selected unsubscribe count.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewNoExecutionNotice": "Selection saved ({count} selected). Unsubscribe execution runs in Step 8.",
+  "@reviewNoExecutionNotice": {
+    "description": "Message confirming only selection state is stored in Step 5.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewFilteredEmptyTitle": "No matching senders",
+  "@reviewFilteredEmptyTitle": {
+    "description": "Empty state heading when active category/search returns 0 senders."
+  },
+  "reviewFilteredEmptyBody": "Try another search term or switch to a different category tab.",
+  "@reviewFilteredEmptyBody": {
+    "description": "Empty state body when filters match 0 senders."
+  },
+  "reviewClearFiltersButton": "Clear filters",
+  "@reviewClearFiltersButton": {
+    "description": "Button clearing active search query and category filter."
+  },
+  "reviewLoadingLabel": "Scanning headers and grouping senders on your device",
+  "@reviewLoadingLabel": {
+    "description": "Screen reader announcement and heading during scan/loading skeleton state."
+  },
+  "reviewScanInboxButton": "Scan inbox",
+  "@reviewScanInboxButton": {
+    "description": "Button starting an inbox header scan from empty state."
+  },
+  "reviewViewSummaryButton": "Summary",
+  "@reviewViewSummaryButton": {
+    "description": "Button opening the free Scan Summary view."
+  },
+  "reviewDeleteSenderTooltip": "Delete my account",
+  "@reviewDeleteSenderTooltip": {
+    "description": "Action label on sender card opening Step 7 deletion guide."
   }
 }

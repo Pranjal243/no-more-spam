@@ -2,6 +2,7 @@ import 'dart:isolate';
 import 'dart:math' as math;
 
 import '../core/models/message_header.dart';
+import '../core/models/unsubscribe_method.dart';
 import '../data/local_sync_state_store.dart';
 import 'analysis_models.dart';
 import 'header_parsing.dart';
@@ -168,6 +169,115 @@ final class InboxAnalysisEngine {
       await aggregateStore.saveAll(updatedList);
     }
     return updatedTarget;
+  }
+
+  /// Reconstructs an [InboxAnalysisResult] from persisted [aggregates].
+  static InboxAnalysisResult resultFromAggregates(
+    List<SenderAggregate> aggregates, {
+    DateTime? analyzedAt,
+  }) {
+    final resolvedAt = (analyzedAt ?? DateTime.now()).toUtc();
+    if (aggregates.isEmpty) {
+      return InboxAnalysisResult(
+        totalMessages: 0,
+        senders: const <SenderAnalysis>[],
+        topNoisiestSenders: const <SenderAnalysis>[],
+        noiseScore: 0,
+        noiseLevel: InboxNoiseLevel.calm,
+        aggregates: const <SenderAggregate>[],
+        ranInIsolate: false,
+        analyzedAt: resolvedAt,
+      );
+    }
+
+    var totalMessages = 0;
+    final senderAnalyses = <SenderAnalysis>[];
+    for (final aggregate in aggregates) {
+      totalMessages += aggregate.messageCount;
+      final parsedIdentity = parseSenderIdentity(
+        aggregate.senderAddress,
+        aggregate.displayName,
+      );
+      final domain = aggregate.senderDomain ?? parsedIdentity.domain;
+      final listId = normalizeListId(aggregate.listId);
+      final key = aggregate.senderKey ??
+          groupKeyFor(
+            domain: domain,
+            listId: listId,
+            address: parsedIdentity.address,
+          );
+      final httpsUri = aggregate.unsubscribeUrl == null
+          ? null
+          : Uri.tryParse(aggregate.unsubscribeUrl!);
+      final mailtoUri = aggregate.unsubscribeMailto == null
+          ? null
+          : Uri.tryParse(aggregate.unsubscribeMailto!);
+
+      final isOneClick =
+          aggregate.unsubscribeMethod == UnsubscribeMethod.oneClick ||
+          aggregate.hasOneClickUnsubscribe;
+      final unsubInfo = ParsedUnsubscribe(
+        bestMethod: aggregate.unsubscribeMethod,
+        httpsUrls: httpsUri == null ? const <Uri>[] : <Uri>[httpsUri],
+        mailtoUris: mailtoUri == null ? const <Uri>[] : <Uri>[mailtoUri],
+        hasOneClickPost: isOneClick,
+      );
+
+      final lastSeen = aggregate.lastReceivedAt.toUtc();
+      final firstSeen = (aggregate.firstReceivedAt ?? lastSeen).toUtc();
+
+      senderAnalyses.add(
+        SenderAnalysis(
+          senderKey: key,
+          primaryAddress: parsedIdentity.address,
+          senderDomain: domain,
+          listId: listId,
+          displayName: parsedIdentity.displayName ?? aggregate.displayName,
+          messageCount: aggregate.messageCount,
+          firstSeen: firstSeen,
+          lastSeen: lastSeen,
+          emailsPerMonth: aggregate.emailsPerMonth,
+          unsubscribeInfo: unsubInfo,
+          detectedCategory: aggregate.category,
+          confidence: aggregate.categoryConfidence,
+          userCategoryOverride: aggregate.userCategoryOverride,
+          noiseContribution: 0,
+        ),
+      );
+    }
+
+    return _finalizeResult(
+      totalMessages: totalMessages,
+      senders: senderAnalyses,
+      ranInIsolate: false,
+      analyzedAt: resolvedAt,
+    );
+  }
+
+  /// Returns an updated [InboxAnalysisResult] with a local category override
+  /// applied to [senderKey] (or cleared when [category] is `null`).
+  static InboxAnalysisResult withCategoryOverride(
+    InboxAnalysisResult current, {
+    required String senderKey,
+    SenderCategory? category,
+  }) {
+    final target = senderKey.trim().toLowerCase();
+    final updatedSenders = <SenderAnalysis>[
+      for (final sender in current.senders)
+        if (sender.senderKey.toLowerCase() == target)
+          sender.copyWith(
+            userCategoryOverride: category,
+            clearUserCategoryOverride: category == null,
+          )
+        else
+          sender,
+    ];
+    return _finalizeResult(
+      totalMessages: current.totalMessages,
+      senders: updatedSenders,
+      ranInIsolate: current.ranInIsolate,
+      analyzedAt: current.analyzedAt,
+    );
   }
 
   Future<InboxAnalysisResult> _applyOnDeviceAiRefinement(

@@ -231,4 +231,221 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideLoadErrorFallback => 'Showing built-in offline guides.';
+
+  @override
+  String get scanSummaryBadge => 'Free Scan Summary';
+
+  @override
+  String get scanSummaryTitle => 'Your Inbox Snapshot';
+
+  @override
+  String get scanSummarySubtitle =>
+      'Analyzed locally on your device. This summary is always free.';
+
+  @override
+  String get scanSummarySubscriptionsFound => 'Subscriptions found';
+
+  @override
+  String get scanSummaryMonthlyEmails => 'Est. emails / month';
+
+  @override
+  String get scanSummaryNoiseScore => 'Noise Score';
+
+  @override
+  String get scanSummaryTopSendersHeading => 'Top 5 noisiest senders';
+
+  @override
+  String get scanSummaryReviewCta => 'Review and unsubscribe';
+
+  @override
+  String get reviewSummaryNoiseLabel => 'Noise Score';
+
+  @override
+  String get reviewSummarySendersLabel => 'Senders found';
+
+  @override
+  String get reviewSummaryMonthlyLabel => 'Emails / month';
+
+  @override
+  String get reviewNoiseCalm => 'Calm';
+
+  @override
+  String get reviewNoiseModerate => 'Moderate';
+
+  @override
+  String get reviewNoiseNoisy => 'Noisy';
+
+  @override
+  String get reviewNoiseOverwhelming => 'Overwhelming';
+
+  @override
+  String get reviewStillReceivingTitle => 'Still receiving';
+
+  @override
+  String get reviewStillReceivingSubtitle =>
+      'Spot senders that keep emailing after you unsubscribed';
+
+  @override
+  String get reviewDeleteAccountTitle => 'Delete my account';
+
+  @override
+  String get reviewDeleteAccountSubtitle =>
+      'Open step-by-step account-deletion guides';
+
+  @override
+  String reviewComingSoonNotice(String featureName) =>
+      '$featureName opens in a later step.';
+
+  @override
+  String get reviewCategoryAll => 'All';
+
+  @override
+  String get categoryNewsletters => 'Newsletters';
+
+  @override
+  String get categoryPromotions => 'Promotions';
+
+  @override
+  String get categorySocial => 'Social';
+
+  @override
+  String get categoryJobAlerts => 'Job Alerts';
+
+  @override
+  String get categoryFinance => 'Finance';
+
+  @override
+  String get categoryTravel => 'Travel';
+
+  @override
+  String get categoryProductUpdates => 'Product Updates';
+
+  @override
+  String get categoryForums => 'Forums';
+
+  @override
+  String get categoryOther => 'Other';
+
+  @override
+  String get reviewSearchLabel => 'Search senders';
+
+  @override
+  String get reviewSearchHint => 'Search senders, domains, or lists';
+
+  @override
+  String get reviewClearSearchLabel => 'Clear search';
+
+  @override
+  String get reviewSortLabel => 'Sort senders';
+
+  @override
+  String get sortNoisiest => 'Noisiest first';
+
+  @override
+  String get sortMostMessages => 'Most emails';
+
+  @override
+  String get sortHighestFrequency => 'Highest / month';
+
+  @override
+  String get sortMostRecent => 'Most recent';
+
+  @override
+  String get sortAlphabetical => 'Name A–Z';
+
+  @override
+  String reviewKeepPromptHeadline(String category) =>
+      'Keep 1–2 favourites in $category';
+
+  @override
+  String get reviewKeepPromptBodyZero =>
+      'Pick 1–2 senders you truly enjoy reading, then bulk-select the rest to '
+      'unsubscribe.';
+
+  @override
+  String reviewKeepPromptBodySome(int keptCount, int restCount) =>
+      'Keeping $keptCount favourite. Ready to select the remaining $restCount '
+      'to unsubscribe.';
+
+  @override
+  String reviewKeepPromptBodyMany(int keptCount) =>
+      'Keeping $keptCount favourites (recommended: 1–2). You can still select '
+      'the rest.';
+
+  @override
+  String reviewBulkSelectRestLabel(int count) => 'Bulk-select rest ($count)';
+
+  @override
+  String get reviewKeepButtonLabel => 'Keep';
+
+  @override
+  String get reviewUnsubscribeButtonLabel => 'Unsubscribe';
+
+  @override
+  String get reviewEditCategoryTitle => 'Edit category';
+
+  @override
+  String reviewEditCategoryReset(String category) =>
+      'Reset to detected ($category)';
+
+  @override
+  String reviewSenderVolume(int count) => '$count emails';
+
+  @override
+  String reviewSenderFrequency(String rate) => '$rate/mo';
+
+  @override
+  String reviewSenderLastSeen(String date) => 'Last: $date';
+
+  @override
+  String get unsubscribeMethodOneClick => 'One-click';
+
+  @override
+  String get unsubscribeMethodHttps => 'Web link';
+
+  @override
+  String get unsubscribeMethodMailto => 'Email';
+
+  @override
+  String get unsubscribeMethodNone => 'No link';
+
+  @override
+  String reviewStickySelectedCount(int count) => '$count to unsubscribe';
+
+  @override
+  String reviewStickyKeptCount(int count) => '$count kept';
+
+  @override
+  String get reviewStickyClearLabel => 'Clear';
+
+  @override
+  String reviewStickyProceedLabel(int count) => 'Unsubscribe ($count)';
+
+  @override
+  String reviewNoExecutionNotice(int count) =>
+      'Selection saved ($count selected). Unsubscribe execution runs in Step '
+      '8.';
+
+  @override
+  String get reviewFilteredEmptyTitle => 'No matching senders';
+
+  @override
+  String get reviewFilteredEmptyBody =>
+      'Try another search term or switch to a different category tab.';
+
+  @override
+  String get reviewClearFiltersButton => 'Clear filters';
+
+  @override
+  String get reviewLoadingLabel =>
+      'Scanning headers and grouping senders on your device';
+
+  @override
+  String get reviewScanInboxButton => 'Scan inbox';
+
+  @override
+  String get reviewViewSummaryButton => 'Summary';
+
+  @override
+  String get reviewDeleteSenderTooltip => 'Delete my account';
 }
