@@ -911,7 +911,7 @@ void main() {
       }
     });
 
-    testWidgets('shows Step 6 and Step 7 placeholders on sender cards', (
+    testWidgets('shows coming-soon placeholders on sender cards', (
       tester,
     ) async {
       final controller = ReviewDashboardController(
@@ -933,7 +933,10 @@ void main() {
       await tester.tap(stillBtn);
       await tester.pumpAndSettle();
       expect(
-        find.text('Still receiving tracking arrives in Step 6.'),
+        find.text(
+          'Alerts for senders who keep emailing after you unsubscribe are '
+          'coming soon.',
+        ),
         findsOneWidget,
       );
 
@@ -944,9 +947,11 @@ void main() {
       await tester.tap(deleteBtn);
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('Account-deletion guides arrive soon'),
+        find.text('Step-by-step account-deletion guides are coming soon.'),
         findsOneWidget,
       );
+      // Users never see internal roadmap step numbers.
+      expect(find.textContaining(RegExp(r'Step \d')), findsNothing);
     });
 
     testWidgets('enables Scan only when credentials are stored', (

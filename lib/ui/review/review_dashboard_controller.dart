@@ -82,6 +82,13 @@ enum ReviewScanIssue {
   /// Mail provider rejected stored credentials (for example expired password).
   authFailed,
 
+  /// No mailbox credentials are stored on this device (never connected, or
+  /// wiped), so there is nothing to scan until a mailbox is connected.
+  noCredentials,
+
+  /// Previously saved scan results could not be read from the device.
+  loadFailed,
+
   /// User cancelled the active scan before completion.
   cancelled,
 
@@ -171,7 +178,6 @@ final class ReviewDashboardController extends ChangeNotifier {
   SenderCategory? _selectedCategory;
   String _searchQuery = '';
   SenderSortOption _sortOption = SenderSortOption.noisiest;
-  String? _errorMessage;
   String? _activeProviderId;
   bool _hasStoredCredentials;
   HeaderSyncProgress? _scanProgress;
@@ -202,9 +208,6 @@ final class ReviewDashboardController extends ChangeNotifier {
 
   /// Active sort order for [filteredSenders].
   SenderSortOption get sortOption => _sortOption;
-
-  /// Non-sensitive status error message if a local scan or load failed.
-  String? get errorMessage => _errorMessage;
 
   /// Specific outcome or error category for empty/banner recovery UI.
   ReviewScanIssue get scanIssue => _scanIssue;
@@ -389,7 +392,6 @@ final class ReviewDashboardController extends ChangeNotifier {
 
   /// Switches to loading skeleton state prior to an async scan.
   void beginLoading() {
-    _errorMessage = null;
     _scanIssue = ReviewScanIssue.none;
     _stage = ReviewFlowStage.loading;
     notifyListeners();
@@ -401,7 +403,6 @@ final class ReviewDashboardController extends ChangeNotifier {
     bool isFirstScan = true,
   }) {
     _result = analysisResult;
-    _errorMessage = null;
     _scanProgress = null;
     _pruneSelections();
     _invalidateCache();
@@ -418,11 +419,10 @@ final class ReviewDashboardController extends ChangeNotifier {
 
   /// Dismisses any transient banner issue while staying in the current view.
   void clearScanIssue() {
-    if (_scanIssue == ReviewScanIssue.none && _errorMessage == null) {
+    if (_scanIssue == ReviewScanIssue.none) {
       return;
     }
     _scanIssue = ReviewScanIssue.none;
-    _errorMessage = null;
     notifyListeners();
   }
 
@@ -436,7 +436,6 @@ final class ReviewDashboardController extends ChangeNotifier {
       _activeCancellationToken = null;
       _scanProgress = null;
       _scanIssue = ReviewScanIssue.cancelled;
-      _errorMessage = null;
       _stage = hasResults ? ReviewFlowStage.dashboard : ReviewFlowStage.empty;
       notifyListeners();
     }
@@ -462,7 +461,6 @@ final class ReviewDashboardController extends ChangeNotifier {
       }
       final loaded = InboxAnalysisEngine.resultFromAggregates(aggregates);
       _result = loaded;
-      _errorMessage = null;
       _scanProgress = null;
       _scanIssue = ReviewScanIssue.none;
       _pruneSelections();
@@ -479,8 +477,7 @@ final class ReviewDashboardController extends ChangeNotifier {
       if (quietIfEmpty) {
         return;
       }
-      _errorMessage = 'Could not load saved scan results.';
-      _scanIssue = ReviewScanIssue.otherError;
+      _scanIssue = ReviewScanIssue.loadFailed;
       _stage = hasResults ? ReviewFlowStage.dashboard : ReviewFlowStage.empty;
       notifyListeners();
     }
@@ -567,7 +564,15 @@ final class ReviewDashboardController extends ChangeNotifier {
       _activeCancellationToken = null;
       _scanProgress = null;
       _scanIssue = ReviewScanIssue.cancelled;
-      _errorMessage = null;
+      _stage = hasResults ? ReviewFlowStage.dashboard : ReviewFlowStage.empty;
+      notifyListeners();
+    } on _NoStoredCredentials {
+      if (_scanRunId != runId) {
+        return;
+      }
+      _activeCancellationToken = null;
+      _scanProgress = null;
+      _scanIssue = ReviewScanIssue.noCredentials;
       _stage = hasResults ? ReviewFlowStage.dashboard : ReviewFlowStage.empty;
       notifyListeners();
     } on AuthFailed {
@@ -577,7 +582,6 @@ final class ReviewDashboardController extends ChangeNotifier {
       _activeCancellationToken = null;
       _scanProgress = null;
       _scanIssue = ReviewScanIssue.authFailed;
-      _errorMessage = null;
       _stage = hasResults ? ReviewFlowStage.dashboard : ReviewFlowStage.empty;
       notifyListeners();
     } on NetworkError {
@@ -593,7 +597,6 @@ final class ReviewDashboardController extends ChangeNotifier {
       _activeCancellationToken = null;
       _scanProgress = null;
       _scanIssue = ReviewScanIssue.otherError;
-      _errorMessage = 'Could not complete local inbox scan.';
       _stage = hasResults ? ReviewFlowStage.dashboard : ReviewFlowStage.empty;
       notifyListeners();
     }
@@ -606,7 +609,6 @@ final class ReviewDashboardController extends ChangeNotifier {
     _activeCancellationToken = null;
     _scanProgress = null;
     _scanIssue = ReviewScanIssue.offline;
-    _errorMessage = null;
     _stage = hasResults ? ReviewFlowStage.dashboard : ReviewFlowStage.empty;
     notifyListeners();
   }
@@ -620,9 +622,7 @@ final class ReviewDashboardController extends ChangeNotifier {
     final matched = await _findStoredCredential(credStore);
     if (matched == null) {
       _hasStoredCredentials = false;
-      throw const AuthFailed(
-        serverMessage: 'No stored mailbox credentials found.',
-      );
+      throw const _NoStoredCredentials();
     }
 
     final host = _resolveHost(matched.providerId, matched.credentials);
@@ -935,7 +935,6 @@ final class ReviewDashboardController extends ChangeNotifier {
     _result = null;
     _selectedCategory = null;
     _searchQuery = '';
-    _errorMessage = null;
     _scanProgress = null;
     _scanIssue = ReviewScanIssue.none;
     _selections.clear();
@@ -1087,4 +1086,9 @@ final class ReviewDashboardController extends ChangeNotifier {
         return false;
     }
   }
+}
+
+/// Thrown internally when a scan starts but no mailbox credentials are stored.
+final class _NoStoredCredentials implements Exception {
+  const _NoStoredCredentials();
 }

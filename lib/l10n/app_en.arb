@@ -600,7 +600,7 @@
       }
     }
   },
-  "reviewNoExecutionNotice": "Selection saved ({count} selected). Unsubscribe execution runs in Step 8.",
+  "reviewNoExecutionNotice": "{count, plural, =1{1 sender selected} other{{count} senders selected}}. Unsubscribing from inside the app is coming soon.",
   "@reviewNoExecutionNotice": {
     "description": "Message confirming only selection state is stored in Step 5.",
     "placeholders": {
@@ -641,11 +641,11 @@
   "@reviewSenderStillReceivingLabel": {
     "description": "Action label on sender card opening Step 6 still receiving tracking."
   },
-  "reviewDeleteAccountPlaceholder": "Account-deletion guides arrive soon. Full step-by-step guides come in Step 7.",
+  "reviewDeleteAccountPlaceholder": "Step-by-step account-deletion guides are coming soon.",
   "@reviewDeleteAccountPlaceholder": {
     "description": "Placeholder message when tapping Delete my account before Step 7."
   },
-  "reviewStillReceivingPlaceholder": "Still receiving tracking arrives in Step 6.",
+  "reviewStillReceivingPlaceholder": "Alerts for senders who keep emailing after you unsubscribe are coming soon.",
   "@reviewStillReceivingPlaceholder": {
     "description": "Placeholder message when tapping Still receiving before Step 6."
   },
@@ -685,6 +685,26 @@
   "reviewEmptyNoResultsBody": "We scanned your recent inbox headers and didn't find any recurring senders or mailing lists yet.",
   "@reviewEmptyNoResultsBody": {
     "description": "Friendly explanation when an inbox scan completes with zero senders."
+  },
+  "reviewErrorNoCredentialsTitle": "No mailbox connected",
+  "@reviewErrorNoCredentialsTitle": {
+    "description": "Title when a scan starts but no app password is stored on the device."
+  },
+  "reviewErrorScanFailedTitle": "The scan didn't finish",
+  "@reviewErrorScanFailedTitle": {
+    "description": "Title for an unexpected error while scanning headers on the device."
+  },
+  "reviewErrorScanFailedBody": "Something went wrong while scanning on your device. Please try again.",
+  "@reviewErrorScanFailedBody": {
+    "description": "Body for an unexpected error while scanning headers on the device."
+  },
+  "reviewErrorLoadFailedTitle": "Couldn't open saved results",
+  "@reviewErrorLoadFailedTitle": {
+    "description": "Title when previously saved scan results cannot be read."
+  },
+  "reviewErrorLoadFailedBody": "Your saved scan results couldn't be read. Scanning again rebuilds them.",
+  "@reviewErrorLoadFailedBody": {
+    "description": "Body when previously saved scan results cannot be read."
   },
   "reviewErrorOfflineTitle": "You appear to be offline",
   "@reviewErrorOfflineTitle": {

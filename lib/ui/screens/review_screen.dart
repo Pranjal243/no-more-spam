@@ -301,7 +301,6 @@ class _ReviewScreenState extends State<ReviewScreen>
       case ReviewFlowStage.empty:
         return _ReviewEmptyState(
           scanIssue: _controller.scanIssue,
-          errorMessage: _controller.errorMessage,
           canScan: _controller.hasStoredCredentials,
           onScan: _handleScan,
           onOpenConnect: widget.onOpenConnect,
@@ -390,7 +389,6 @@ class _ReviewScreenState extends State<ReviewScreen>
                         const SizedBox(height: 10),
                         _ScanIssueNoticeCard(
                           scanIssue: _controller.scanIssue,
-                          errorMessage: _controller.errorMessage,
                           onOpenConnect: widget.onOpenConnect,
                           onDismiss: _controller.clearScanIssue,
                         ),
@@ -528,14 +526,12 @@ class _ReviewScreenState extends State<ReviewScreen>
 class _ReviewEmptyState extends StatelessWidget {
   const _ReviewEmptyState({
     required this.scanIssue,
-    required this.errorMessage,
     required this.canScan,
     required this.onScan,
     required this.onOpenConnect,
   });
 
   final ReviewScanIssue scanIssue;
-  final String? errorMessage;
   final bool canScan;
   final Future<void> Function() onScan;
   final VoidCallback? onOpenConnect;
@@ -594,7 +590,6 @@ class _ReviewEmptyState extends StatelessWidget {
                 const SizedBox(height: 16),
                 _ScanIssueNoticeCard(
                   scanIssue: scanIssue,
-                  errorMessage: errorMessage,
                   onOpenConnect: onOpenConnect,
                 ),
               ],
@@ -625,7 +620,8 @@ class _ReviewEmptyState extends StatelessWidget {
               ),
               if (!canScan &&
                   onOpenConnect != null &&
-                  scanIssue != ReviewScanIssue.authFailed) ...<Widget>[
+                  scanIssue != ReviewScanIssue.authFailed &&
+                  scanIssue != ReviewScanIssue.noCredentials) ...<Widget>[
                 const SizedBox(height: 8),
                 TextButton(
                   key: const Key('review_connect_mailbox_button'),
@@ -645,13 +641,11 @@ class _ReviewEmptyState extends StatelessWidget {
 class _ScanIssueNoticeCard extends StatelessWidget {
   const _ScanIssueNoticeCard({
     required this.scanIssue,
-    required this.errorMessage,
     required this.onOpenConnect,
     this.onDismiss,
   });
 
   final ReviewScanIssue scanIssue;
-  final String? errorMessage;
   final VoidCallback? onOpenConnect;
   final VoidCallback? onDismiss;
 
@@ -666,7 +660,7 @@ class _ScanIssueNoticeCard extends StatelessWidget {
     var foreground = scheme.onErrorContainer;
     var icon = Icons.error_outline;
     String? title;
-    var body = errorMessage ?? l10n.errorGeneric;
+    var body = l10n.reviewErrorScanFailedBody;
     var showReconnect = false;
 
     switch (scanIssue) {
@@ -681,6 +675,16 @@ class _ScanIssueNoticeCard extends StatelessWidget {
         title = l10n.reviewErrorAuthFailedTitle;
         body = l10n.reviewErrorAuthFailedBody;
         showReconnect = onOpenConnect != null;
+      case ReviewScanIssue.noCredentials:
+        cardKey = const Key('review_error_no_credentials');
+        icon = Icons.link_off_outlined;
+        title = l10n.reviewErrorNoCredentialsTitle;
+        body = l10n.reviewScanConnectPrompt;
+        showReconnect = onOpenConnect != null;
+      case ReviewScanIssue.loadFailed:
+        cardKey = const Key('review_error_load_failed');
+        title = l10n.reviewErrorLoadFailedTitle;
+        body = l10n.reviewErrorLoadFailedBody;
       case ReviewScanIssue.cancelled:
         cardKey = const Key('review_scan_cancelled_notice');
         background = scheme.secondaryContainer;
@@ -689,6 +693,8 @@ class _ScanIssueNoticeCard extends StatelessWidget {
         body = l10n.reviewScanCancelledNotice;
       case ReviewScanIssue.otherError:
         cardKey = const Key('review_error_generic');
+        title = l10n.reviewErrorScanFailedTitle;
+        body = l10n.reviewErrorScanFailedBody;
       case ReviewScanIssue.noResults:
         cardKey = const Key('review_empty_no_results');
         background = scheme.secondaryContainer;
