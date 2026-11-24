@@ -639,8 +639,10 @@ final class ReviewDashboardController extends ChangeNotifier {
     var aggStore = _aggregateStore;
     var syncRepo = _syncStateRepository;
 
-    if (aggStore is FileLocalDataStore && syncRepo == null) {
-      syncRepo = aggStore;
+    // A store that also keeps sync state (the file store, or an injected one)
+    // serves both roles, so no second store is created on disk.
+    if (aggStore is SyncStateRepository && syncRepo == null) {
+      syncRepo = aggStore as SyncStateRepository;
     }
 
     if (aggStore == null || syncRepo == null) {
@@ -827,8 +829,9 @@ final class ReviewDashboardController extends ChangeNotifier {
     _invalidateCache();
     notifyListeners();
 
-    final stores = await _resolveStores();
-    final store = stores.aggregateStore;
+    // Use the injected store directly; resolve the default only when none was
+    // given (resolving may touch the platform support directory).
+    final store = _aggregateStore ?? (await _resolveStores()).aggregateStore;
     if (store != null) {
       await store.saveAll(nextResult.aggregates);
     }

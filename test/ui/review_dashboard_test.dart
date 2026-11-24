@@ -922,7 +922,8 @@ void main() {
       final stillBtn = find.byKey(
         const Key('sender_still_receiving_btn_domain:chase.example'),
       );
-      await tester.ensureVisible(stillBtn);
+      // Sender rows are built lazily: scroll them into existence first.
+      await _scrollToSender(tester, stillBtn);
       await tester.tap(stillBtn);
       await tester.pumpAndSettle();
       expect(
@@ -933,7 +934,7 @@ void main() {
       final deleteBtn = find.byKey(
         const Key('sender_delete_btn_domain:chase.example'),
       );
-      await tester.ensureVisible(deleteBtn);
+      await _scrollToSender(tester, deleteBtn);
       await tester.tap(deleteBtn);
       await tester.pumpAndSettle();
       expect(
@@ -989,6 +990,8 @@ void main() {
     ) async {
       final completer = Completer<List<MessageHeader>>();
       final controller = ReviewDashboardController(
+        // In-memory store: real file I/O cannot complete inside testWidgets.
+        aggregateStore: InMemoryLocalDataStore(),
         analysisEngine: const InboxAnalysisEngine(useIsolate: false),
         scanMailboxProgress: (token, onProgress) {
           onProgress(
@@ -1041,6 +1044,8 @@ void main() {
       var reconnectTapped = 0;
 
       final controller = ReviewDashboardController(
+        // In-memory store: real file I/O cannot complete inside testWidgets.
+        aggregateStore: InMemoryLocalDataStore(),
         analysisEngine: const InboxAnalysisEngine(useIsolate: false),
         scanMailbox: () async {
           if (mode == 'offline') {
