@@ -1595,6 +1595,53 @@ class _StickySelectionBar extends StatelessWidget {
     final selectedText = l10n.reviewStickySelectedCount(unsubscribeCount);
     final keptText = l10n.reviewStickyKeptCount(keepCount);
 
+    final counts = Semantics(
+      liveRegion: true,
+      container: true,
+      label: '$selectedText, $keptText',
+      child: ExcludeSemantics(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              selectedText,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: scheme.onSurface,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            Text(
+              keptText,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final buttons = <Widget>[
+      if (unsubscribeCount > 0)
+        TextButton(
+          key: const Key('review_sticky_clear_button'),
+          onPressed: onClear,
+          style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+          child: Text(l10n.reviewStickyClearLabel),
+        ),
+      FilledButton(
+        key: const Key('review_sticky_proceed_button'),
+        onPressed: unsubscribeCount == 0 ? null : onProceed,
+        style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+        child: Text(l10n.reviewStickyProceedLabel(unsubscribeCount)),
+      ),
+    ];
+
+    // With large accessibility text the counts and the buttons no longer fit
+    // on one line, so they stack.
+    final stacked = MediaQuery.textScalerOf(context).scale(14) / 14 >= 1.3;
+
     return Material(
       key: const Key('review_sticky_action_bar'),
       elevation: 4,
@@ -1603,51 +1650,32 @@ class _StickySelectionBar extends StatelessWidget {
         top: false,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: Row(
-            children: <Widget>[
-              Expanded(
-                child: Semantics(
-                  liveRegion: true,
-                  container: true,
-                  label: '$selectedText, $keptText',
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        selectedText,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          color: scheme.onSurface,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      Text(
-                        keptText,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
+          child: stacked
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    counts,
+                    const SizedBox(height: 8),
+                    // Buttons move onto their own lines rather than overflow.
+                    OverflowBar(
+                      spacing: 8,
+                      overflowSpacing: 4,
+                      alignment: MainAxisAlignment.end,
+                      overflowAlignment: OverflowBarAlignment.end,
+                      children: buttons,
+                    ),
+                  ],
+                )
+              : Row(
+                  children: <Widget>[
+                    Expanded(child: counts),
+                    for (final button in buttons) ...<Widget>[
+                      const SizedBox(width: 8),
+                      button,
                     ],
-                  ),
+                  ],
                 ),
-              ),
-              if (unsubscribeCount > 0) ...<Widget>[
-                TextButton(
-                  key: const Key('review_sticky_clear_button'),
-                  onPressed: onClear,
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  child: Text(l10n.reviewStickyClearLabel),
-                ),
-                const SizedBox(width: 8),
-              ],
-              FilledButton(
-                key: const Key('review_sticky_proceed_button'),
-                onPressed: unsubscribeCount == 0 ? null : onProceed,
-                style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
-                child: Text(l10n.reviewStickyProceedLabel(unsubscribeCount)),
-              ),
-            ],
-          ),
         ),
       ),
     );

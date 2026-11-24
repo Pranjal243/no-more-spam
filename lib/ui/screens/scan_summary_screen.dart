@@ -76,11 +76,13 @@ class ScanSummaryScreen extends StatelessWidget {
                               color: scheme.onSecondaryContainer,
                             ),
                             const SizedBox(width: 6),
-                            Text(
-                              l10n.scanSummaryBadge,
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: scheme.onSecondaryContainer,
-                                fontWeight: FontWeight.w600,
+                            Flexible(
+                              child: Text(
+                                l10n.scanSummaryBadge,
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: scheme.onSecondaryContainer,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           ],
