@@ -9,7 +9,7 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appTitle => 'InboxReset';
+  String get appTitle => 'Off My List';
 
   @override
   String get navConnectLabel => 'Connect';
@@ -63,11 +63,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connectPrivacySheetBody1 =>
-      'An app password is a separate, revocable passcode just for InboxReset. You never share your main email password.';
+      'An app password is a separate, revocable passcode just for Off My List. You never share your main email password.';
 
   @override
   String get connectPrivacySheetBody2 =>
-      'InboxReset connects straight from your phone using read-only IMAP (EXAMINE and BODY.PEEK). It never marks mail as read, deletes messages, or sends mail.';
+      'Off My List connects straight from your phone using read-only IMAP (EXAMINE and BODY.PEEK). It never marks mail as read, deletes messages, or sends mail.';
 
   @override
   String get connectPrivacySheetBody3 =>

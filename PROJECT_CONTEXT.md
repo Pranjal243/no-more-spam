@@ -1,7 +1,7 @@
-# InboxReset — Project Context
+# Off My List — Project Context
 
 ## Product Summary
-InboxReset is a privacy-first iOS and Android app (Flutter/Dart) that connects directly from the user's device to their mailbox over read-only IMAP using an app password, scans message headers locally, groups senders into categories, surfaces noise metrics and still-receiving alerts, lets users keep 1–2 favorites and unsubscribe from the rest (RFC 8058 one-click, HTTPS, or mailto), and provides curated step-by-step account-deletion guides for services they leave. Initial provider presets cover Gmail, Yahoo, and iCloud, with a pluggable provider interface for future providers.
+Off My List is a privacy-first iOS and Android app (Flutter/Dart) that connects directly from the user's device to their mailbox over read-only IMAP using an app password, scans message headers locally, groups senders into categories, surfaces noise metrics and still-receiving alerts, lets users keep 1–2 favorites and unsubscribe from the rest (RFC 8058 one-click, HTTPS, or mailto), and provides curated step-by-step account-deletion guides for services they leave. Initial provider presets cover Gmail, Yahoo, and iCloud, with a pluggable provider interface for future providers.
 
 ## Non-Negotiable Privacy Rules
 1. **100% On-Device:** No backend ever receives or stores email content, headers, addresses, or credentials. Only network calls are to the user's IMAP server, user-chosen unsubscribe URLs, and a static JSON host for guide data (with zero user data in those requests).

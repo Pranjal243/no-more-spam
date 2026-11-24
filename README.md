@@ -1,4 +1,4 @@
-# InboxReset
+# Off My List
 
 [![CI](https://github.com/OWNER/inbox_reset/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/inbox_reset/actions/workflows/ci.yml)
 

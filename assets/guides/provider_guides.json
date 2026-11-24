@@ -22,7 +22,7 @@
           "type": "info",
           "icon": "verified_user",
           "title": "Confirm 2-Step Verification is enabled",
-          "body": "Google only shows App Passwords when 2-Step Verification is turned on for your Google Account. You never enter your regular Google password into InboxReset.",
+          "body": "Google only shows App Passwords when 2-Step Verification is turned on for your Google Account. You never enter your regular Google password into Off My List.",
           "actionLabel": "Done, next"
         },
         {
@@ -30,7 +30,7 @@
           "type": "openUrl",
           "icon": "open_in_browser",
           "title": "Create a Gmail app password",
-          "body": "Tap below to open Google App Passwords in an in-app browser tab. Sign in if asked, enter \"InboxReset\" as the app name, and copy the 16-character password Google shows.",
+          "body": "Tap below to open Google App Passwords in an in-app browser tab. Sign in if asked, enter \"Off My List\" as the app name, and copy the 16-character password Google shows.",
           "url": "https://myaccount.google.com/apppasswords",
           "urlLabel": "Open Google App Passwords",
           "actionLabel": "Done, next"
@@ -82,7 +82,7 @@
         "urlLabel": "Open Google App Passwords",
         "steps": [
           "Open Google App Passwords using the button below.",
-          "Locate the entry labeled \"InboxReset\".",
+          "Locate the entry labeled \"Off My List\".",
           "Tap the delete/revoke icon to disable the app password immediately."
         ]
       }
@@ -108,7 +108,7 @@
           "type": "info",
           "icon": "security",
           "title": "Prepare your Yahoo Account Security",
-          "body": "Yahoo requires a dedicated app password for third-party IMAP readers. InboxReset opens your mailbox read-only and never sees your main Yahoo login password.",
+          "body": "Yahoo requires a dedicated app password for third-party IMAP readers. Off My List opens your mailbox read-only and never sees your main Yahoo login password.",
           "actionLabel": "Done, next"
         },
         {
@@ -116,7 +116,7 @@
           "type": "openUrl",
           "icon": "open_in_browser",
           "title": "Generate a Yahoo app password",
-          "body": "Open Yahoo Account Security in an in-app browser tab, scroll to \"Generate app password\" (or \"Manage app passwords\"), name it \"InboxReset\", and copy the code.",
+          "body": "Open Yahoo Account Security in an in-app browser tab, scroll to \"Generate app password\" (or \"Manage app passwords\"), name it \"Off My List\", and copy the code.",
           "url": "https://login.yahoo.com/myaccount/security/",
           "urlLabel": "Open Yahoo Account Security",
           "actionLabel": "Done, next"
@@ -165,7 +165,7 @@
         "steps": [
           "Open Yahoo Account Security using the button below.",
           "Scroll to \"Manage app passwords\".",
-          "Tap the delete icon next to \"InboxReset\" to revoke access."
+          "Tap the delete icon next to \"Off My List\" to revoke access."
         ]
       }
     },
@@ -199,7 +199,7 @@
           "type": "openUrl",
           "icon": "open_in_browser",
           "title": "Create an Apple app-specific password",
-          "body": "Open Apple Account in an in-app browser tab, select \"Sign-In and Security\" -> \"App-Specific Passwords\", generate a password labeled \"InboxReset\", and copy it.",
+          "body": "Open Apple Account in an in-app browser tab, select \"Sign-In and Security\" -> \"App-Specific Passwords\", generate a password labeled \"Off My List\", and copy it.",
           "url": "https://account.apple.com/",
           "urlLabel": "Open Apple Account",
           "actionLabel": "Done, next"
@@ -214,11 +214,11 @@
           "troubleshootItems": [
             {
               "question": "Should I enter my short username or full email?",
-              "answer": "Enter your full @icloud.com, @me.com, or @mac.com address. InboxReset tries your username first and automatically falls back to your full address."
+              "answer": "Enter your full @icloud.com, @me.com, or @mac.com address. Off My List tries your username first and automatically falls back to your full address."
             },
             {
               "question": "Keep the dashes in the password?",
-              "answer": "Yes. Paste the password exactly as Apple displays it (abcd-efgh-ijkl-mnop). InboxReset strips stray spaces while keeping dashes."
+              "answer": "Yes. Paste the password exactly as Apple displays it (abcd-efgh-ijkl-mnop). Off My List strips stray spaces while keeping dashes."
             }
           ]
         },
@@ -227,7 +227,7 @@
           "type": "input",
           "icon": "vpn_key",
           "title": "Paste your iCloud app-specific password",
-          "body": "Paste the dashed app-specific password from Apple below. InboxReset verifies read-only IMAP access using Apple's username fallback and saves it straight to secure storage.",
+          "body": "Paste the dashed app-specific password from Apple below. Off My List verifies read-only IMAP access using Apple's username fallback and saves it straight to secure storage.",
           "actionLabel": "Test connection"
         }
       ],
@@ -248,7 +248,7 @@
         "steps": [
           "Open Apple Account using the button below and sign in.",
           "Go to \"Sign-In and Security\" -> \"App-Specific Passwords\".",
-          "Click the revoke button next to \"InboxReset\"."
+          "Click the revoke button next to \"Off My List\"."
         ]
       }
     }

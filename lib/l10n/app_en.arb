@@ -1,6 +1,6 @@
 {
   "@@locale": "en",
-  "appTitle": "InboxReset",
+  "appTitle": "Off My List",
   "@appTitle": {
     "description": "Application title."
   },
@@ -69,11 +69,11 @@
   "@connectPrivacySheetTitle": {
     "description": "Title inside the Why do I need this bottom sheet."
   },
-  "connectPrivacySheetBody1": "An app password is a separate, revocable passcode just for InboxReset. You never share your main email password.",
+  "connectPrivacySheetBody1": "An app password is a separate, revocable passcode just for Off My List. You never share your main email password.",
   "@connectPrivacySheetBody1": {
     "description": "First paragraph inside the Why do I need this bottom sheet."
   },
-  "connectPrivacySheetBody2": "InboxReset connects straight from your phone using read-only IMAP (EXAMINE and BODY.PEEK). It never marks mail as read, deletes messages, or sends mail.",
+  "connectPrivacySheetBody2": "Off My List connects straight from your phone using read-only IMAP (EXAMINE and BODY.PEEK). It never marks mail as read, deletes messages, or sends mail.",
   "@connectPrivacySheetBody2": {
     "description": "Second paragraph inside the Why do I need this bottom sheet."
   },

@@ -97,7 +97,7 @@ abstract class AppLocalizations {
   /// Application title.
   ///
   /// In en, this message translates to:
-  /// **'InboxReset'**
+  /// **'Off My List'**
   String get appTitle;
 
   /// Bottom navigation label for the Connect tab.
@@ -193,13 +193,13 @@ abstract class AppLocalizations {
   /// First paragraph inside the Why do I need this bottom sheet.
   ///
   /// In en, this message translates to:
-  /// **'An app password is a separate, revocable passcode just for InboxReset. You never share your main email password.'**
+  /// **'An app password is a separate, revocable passcode just for Off My List. You never share your main email password.'**
   String get connectPrivacySheetBody1;
 
   /// Second paragraph inside the Why do I need this bottom sheet.
   ///
   /// In en, this message translates to:
-  /// **'InboxReset connects straight from your phone using read-only IMAP (EXAMINE and BODY.PEEK). It never marks mail as read, deletes messages, or sends mail.'**
+  /// **'Off My List connects straight from your phone using read-only IMAP (EXAMINE and BODY.PEEK). It never marks mail as read, deletes messages, or sends mail.'**
   String get connectPrivacySheetBody2;
 
   /// Third paragraph inside the Why do I need this bottom sheet.
