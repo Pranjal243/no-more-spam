@@ -6,6 +6,8 @@ import 'package:inbox_reset/inbox_reset.dart';
 import 'package:inbox_reset/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../helpers/in_memory_local_data_store.dart';
+
 double _contrastRatio(Color foreground, Color background) {
   double linear(double channel) {
     if (channel <= 0.03928) {
@@ -532,16 +534,9 @@ void main() {
     testWidgets('supports tabs, search, sort, category edit, and actions', (
       tester,
     ) async {
-      final tempDir = await Directory.systemTemp.createTemp('inbox_ui_');
-      addTearDown(() async {
-        if (await tempDir.exists()) {
-          await tempDir.delete(recursive: true);
-        }
-      });
-
-      final store = FileLocalDataStore(tempDir);
+      final store = InMemoryLocalDataStore();
       final result = _sampleResult();
-      await tester.runAsync(() => store.saveAll(result.aggregates));
+      await store.saveAll(result.aggregates);
 
       final controller = ReviewDashboardController(
         aggregateStore: store,
@@ -620,9 +615,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-      final saved = await tester.runAsync(store.loadAll);
-      final chaseSaved = saved!.firstWhere(
+      final saved = await store.loadAll();
+      final chaseSaved = saved.firstWhere(
         (a) => a.senderKey == 'domain:chase.example',
       );
       expect(chaseSaved.userCategoryOverride, SenderCategory.travel);

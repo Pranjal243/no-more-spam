@@ -1,9 +1,9 @@
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inbox_reset/inbox_reset.dart';
 import 'package:inbox_reset/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../helpers/in_memory_local_data_store.dart';
 
 Widget _wrapScreen(Widget child) {
   return MaterialApp(
@@ -14,33 +14,13 @@ Widget _wrapScreen(Widget child) {
   );
 }
 
-Future<void> _pumpUntilFound(WidgetTester tester, Finder finder) async {
-  for (var i = 0; i < 60; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 20)),
-    );
-    await tester.pump();
-    if (finder.evaluate().isNotEmpty) {
-      break;
-    }
-  }
-  await tester.pumpAndSettle();
-}
-
 void main() {
   group('DebugAnalysisScreen', () {
     testWidgets(
         'runs Scan, persists aggregates, and never displays/stores subjects', (
       tester,
     ) async {
-      final tempDir = await Directory.systemTemp.createTemp('inbox_debug_');
-      addTearDown(() async {
-        if (await tempDir.exists()) {
-          await tempDir.delete(recursive: true);
-        }
-      });
-
-      final store = FileLocalDataStore(tempDir);
+      final store = InMemoryLocalDataStore();
       final headers = <MessageHeader>[
         MessageHeader(
           uid: 1,
@@ -71,6 +51,8 @@ void main() {
         _wrapScreen(
           DebugAnalysisScreen(
             aggregateStore: store,
+            syncStateRepository: store,
+            analysisEngine: const InboxAnalysisEngine(useIsolate: false),
             scanMailbox: () async => headers,
           ),
         ),
@@ -78,10 +60,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('debug_scan_button')));
-      await _pumpUntilFound(
-        tester,
-        find.byKey(const Key('debug_noise_score')),
-      );
+      await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('debug_noise_score')), findsOneWidget);
       expect(find.textContaining('Noise Score:'), findsOneWidget);
@@ -102,10 +81,8 @@ void main() {
       );
       expect(find.textContaining('invoice #88'), findsNothing);
 
-      final rawJson = await tester.runAsync(
-        () => File('${tempDir.path}/inbox_reset_state.json').readAsString(),
-      );
-      expect(rawJson, isNotNull);
+      // Exactly what FileLocalDataStore would have written to disk.
+      final rawJson = store.persistedJson;
       expect(
         rawJson,
         isNot(contains('SECRET_SUBJECT_NEVER_DISPLAYED')),
@@ -117,42 +94,34 @@ void main() {
     testWidgets('loads previously saved aggregates without scanning', (
       tester,
     ) async {
-      final tempDir = await Directory.systemTemp.createTemp('inbox_dbg_load_');
-      addTearDown(() async {
-        if (await tempDir.exists()) {
-          await tempDir.delete(recursive: true);
-        }
-      });
-
-      final store = FileLocalDataStore(tempDir);
-      await tester.runAsync(
-        () => store.saveAll(<SenderAggregate>[
-          SenderAggregate(
-            senderAddress: 'news@saved-digest.example',
-            senderDomain: 'saved-digest.example',
-            senderKey: 'domain:saved-digest.example',
-            messageCount: 14,
-            firstReceivedAt: DateTime.utc(2026, 8),
-            lastReceivedAt: DateTime.utc(2026, 10),
-            emailsPerMonth: 7.0,
-            hasListUnsubscribe: true,
-            hasOneClickUnsubscribe: false,
-            unsubscribeMethod: UnsubscribeMethod.https,
-            category: SenderCategory.newsletters,
-            categoryConfidence: 0.9,
-          ),
-        ]),
-      );
+      final store = InMemoryLocalDataStore();
+      await store.saveAll(<SenderAggregate>[
+        SenderAggregate(
+          senderAddress: 'news@saved-digest.example',
+          senderDomain: 'saved-digest.example',
+          senderKey: 'domain:saved-digest.example',
+          messageCount: 14,
+          firstReceivedAt: DateTime.utc(2026, 8),
+          lastReceivedAt: DateTime.utc(2026, 10),
+          emailsPerMonth: 7.0,
+          hasListUnsubscribe: true,
+          hasOneClickUnsubscribe: false,
+          unsubscribeMethod: UnsubscribeMethod.https,
+          category: SenderCategory.newsletters,
+          categoryConfidence: 0.9,
+        ),
+      ]);
 
       await tester.pumpWidget(
         _wrapScreen(
-          DebugAnalysisScreen(aggregateStore: store),
+          DebugAnalysisScreen(
+            aggregateStore: store,
+            syncStateRepository: store,
+          ),
         ),
       );
-      await _pumpUntilFound(
-        tester,
-        find.byKey(const Key('debug_noise_score')),
-      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('debug_noise_score')), findsOneWidget);
 
       expect(find.text('saved-digest.example'), findsOneWidget);
       expect(

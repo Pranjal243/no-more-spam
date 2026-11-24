@@ -1,0 +1,3 @@
+# Per-test timeout for plain test() cases. testWidgets cases get the same
+# limit from test/flutter_test_config.dart.
+timeout: 30s
