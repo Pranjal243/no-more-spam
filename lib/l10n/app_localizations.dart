@@ -727,7 +727,7 @@ abstract class AppLocalizations {
   /// Helper text when 1-2 favourites are kept in the active category.
   ///
   /// In en, this message translates to:
-  /// **'Keeping {keptCount} favourite. Ready to select the remaining {restCount} to unsubscribe.'**
+  /// **'Keeping {keptCount, plural, =1{1 favourite} other{{keptCount} favourites}}. Ready to select the remaining {restCount} to unsubscribe.'**
   String reviewKeepPromptBodySome(int keptCount, int restCount);
 
   /// Helper text when more than 2 favourites are kept.
@@ -735,6 +735,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Keeping {keptCount} favourites (recommended: 1–2). You can still select the rest.'**
   String reviewKeepPromptBodyMany(int keptCount);
+
+  /// One-line hint on the All tab; the keep-favourites card appears per category.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a category tab to keep 1–2 favourites and select the rest to unsubscribe.'**
+  String get reviewKeepPromptPickCategory;
 
   /// Button label bulk-selecting remaining non-kept senders to unsubscribe.
   ///

@@ -471,7 +471,7 @@
   "@reviewKeepPromptBodyZero": {
     "description": "Helper text when zero favourites are kept in the active category."
   },
-  "reviewKeepPromptBodySome": "Keeping {keptCount} favourite. Ready to select the remaining {restCount} to unsubscribe.",
+  "reviewKeepPromptBodySome": "Keeping {keptCount, plural, =1{1 favourite} other{{keptCount} favourites}}. Ready to select the remaining {restCount} to unsubscribe.",
   "@reviewKeepPromptBodySome": {
     "description": "Helper text when 1-2 favourites are kept in the active category.",
     "placeholders": {
@@ -491,6 +491,10 @@
         "type": "int"
       }
     }
+  },
+  "reviewKeepPromptPickCategory": "Open a category tab to keep 1–2 favourites and select the rest to unsubscribe.",
+  "@reviewKeepPromptPickCategory": {
+    "description": "One-line hint on the All tab; the keep-favourites card appears per category."
   },
   "reviewBulkSelectRestLabel": "Bulk-select rest ({count})",
   "@reviewBulkSelectRestLabel": {

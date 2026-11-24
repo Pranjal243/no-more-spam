@@ -106,4 +106,46 @@ void main() {
       }
     }
   }
+
+  testWidgets(
+      'on a phone the first sender starts above the sticky bar, and the '
+      'keep-favourites card is per category', (tester) async {
+    tester.view.physicalSize = phone * 3;
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    final result =
+        await const InboxAnalysisEngine(useIsolate: false).analyze(_headers());
+    final controller = ReviewDashboardController(
+      initialResult: result,
+      initialStage: ReviewFlowStage.dashboard,
+      initialHasCredentials: true,
+    );
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      _wrap(ReviewScreen(controller: controller), textScale: 1, dark: false),
+    );
+    await tester.pumpAndSettle();
+
+    // Sender cards are keyed by their senderKey.
+    final senderCard = find.byKey(
+      ValueKey<String>(controller.filteredSenders.first.senderKey),
+    );
+    final stickyTop =
+        tester.getRect(find.byKey(const Key('review_sticky_action_bar'))).top;
+    expect(tester.getRect(senderCard).top, lessThan(stickyTop));
+
+    // All tab: a hint instead of a bulk-select across every category.
+    expect(find.byKey(const Key('review_keep_prompt_hint')), findsOneWidget);
+    expect(
+      find.byKey(const Key('review_bulk_select_rest_button')),
+      findsNothing,
+    );
+
+    await tester.tap(find.byKey(const Key('category_tab_newsletters')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('review_keep_prompt_card')), findsOneWidget);
+    expect(find.byKey(const Key('review_keep_prompt_hint')), findsNothing);
+  });
 }

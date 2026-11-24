@@ -369,13 +369,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String reviewKeepPromptBodySome(int keptCount, int restCount) {
-    return 'Keeping $keptCount favourite. Ready to select the remaining $restCount to unsubscribe.';
+    String _temp0 = intl.Intl.pluralLogic(
+      keptCount,
+      locale: localeName,
+      other: '$keptCount favourites',
+      one: '1 favourite',
+    );
+    return 'Keeping $_temp0. Ready to select the remaining $restCount to unsubscribe.';
   }
 
   @override
   String reviewKeepPromptBodyMany(int keptCount) {
     return 'Keeping $keptCount favourites (recommended: 1–2). You can still select the rest.';
   }
+
+  @override
+  String get reviewKeepPromptPickCategory =>
+      'Open a category tab to keep 1–2 favourites and select the rest to unsubscribe.';
 
   @override
   String reviewBulkSelectRestLabel(int count) {

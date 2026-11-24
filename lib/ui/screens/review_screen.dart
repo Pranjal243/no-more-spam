@@ -427,14 +427,38 @@ class _ReviewScreenState extends State<ReviewScreen>
                         onSortChanged: _controller.setSortOption,
                       ),
                       const SizedBox(height: 12),
-                      _KeepFavoritesPromptCard(
-                        categoryLabel: activeCategoryLabel,
-                        keptCount: keptInCategory,
-                        remainingCount: restInCategory,
-                        onBulkSelectRest: () {
-                          _controller.bulkSelectRestToUnsubscribe();
-                        },
-                      ),
+                      // Keeping favourites is per category: bulk-selecting
+                      // "the rest" of All would also select finance, travel
+                      // and other senders the user never looked at.
+                      if (activeCategory == null)
+                        Row(
+                          key: const Key('review_keep_prompt_hint'),
+                          children: <Widget>[
+                            Icon(
+                              Icons.star_outline,
+                              size: 18,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                l10n.reviewKeepPromptPickCategory,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
+                      else
+                        _KeepFavoritesPromptCard(
+                          categoryLabel: activeCategoryLabel,
+                          keptCount: keptInCategory,
+                          remainingCount: restInCategory,
+                          onBulkSelectRest: () {
+                            _controller.bulkSelectRestToUnsubscribe();
+                          },
+                        ),
                     ],
                   ),
                 ),
@@ -830,7 +854,7 @@ class _MetricTile extends StatelessWidget {
       label: semanticText,
       child: ExcludeSemantics(
         child: Container(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
             color: scheme.surfaceContainerLow,
             borderRadius: BorderRadius.circular(12),
@@ -846,34 +870,41 @@ class _MetricTile extends StatelessWidget {
                   color: scheme.onSurfaceVariant,
                 ),
               ),
-              const SizedBox(height: 6),
-              Text(
-                value,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: scheme.onSurface,
-                ),
-              ),
-              if (badge != null) ...<Widget>[
-                const SizedBox(height: 4),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: badgeBackground,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    badge!,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: badgeForeground,
-                      fontWeight: FontWeight.w600,
+              const SizedBox(height: 4),
+              // Value and level badge share a line; the badge wraps below
+              // only when there is no room.
+              Wrap(
+                spacing: 6,
+                runSpacing: 2,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: <Widget>[
+                  Text(
+                    value,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: scheme.onSurface,
                     ),
                   ),
-                ),
-              ],
+                  if (badge != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: badgeBackground,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        badge!,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: badgeForeground,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ],
           ),
         ),
@@ -898,6 +929,9 @@ class _ProminentEntryPointsRow extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
+        // Phones get compact side-by-side cards so the sender list starts
+        // sooner; wider screens keep the descriptive cards.
+        final compact = constraints.maxWidth < 520;
         final stillCard = _QuickActionCard(
           buttonKey: const Key('review_still_receiving_button'),
           icon: Icons.notifications_active_outlined,
@@ -906,6 +940,7 @@ class _ProminentEntryPointsRow extends StatelessWidget {
           backgroundColor: scheme.secondaryContainer,
           foregroundColor: scheme.onSecondaryContainer,
           onTap: onStillReceiving,
+          compact: compact,
         );
         final deleteCard = _QuickActionCard(
           buttonKey: const Key('review_delete_account_button'),
@@ -915,24 +950,18 @@ class _ProminentEntryPointsRow extends StatelessWidget {
           backgroundColor: scheme.tertiaryContainer,
           foregroundColor: scheme.onTertiaryContainer,
           onTap: onDeleteAccount,
+          compact: compact,
         );
 
-        if (constraints.maxWidth >= 520) {
-          return Row(
+        return IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Expanded(child: stillCard),
-              const SizedBox(width: 10),
+              SizedBox(width: compact ? 8 : 10),
               Expanded(child: deleteCard),
             ],
-          );
-        }
-
-        return Column(
-          children: <Widget>[
-            stillCard,
-            const SizedBox(height: 8),
-            deleteCard,
-          ],
+          ),
         );
       },
     );
@@ -948,7 +977,12 @@ class _QuickActionCard extends StatelessWidget {
     required this.backgroundColor,
     required this.foregroundColor,
     required this.onTap,
+    this.compact = false,
   });
+
+  /// Phone layout: icon and title only, so both cards fit side by side.
+  /// The subtitle stays in the screen-reader label.
+  final bool compact;
 
   final Key buttonKey;
   final IconData icon;
@@ -975,39 +1009,55 @@ class _QuickActionCard extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 56),
             child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 12,
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? 10 : 14,
+                vertical: compact ? 8 : 12,
               ),
               child: ExcludeSemantics(
-                child: Row(
-                  children: <Widget>[
-                    Icon(icon, color: foregroundColor),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                child: compact
+                    ? Row(
                         children: <Widget>[
-                          Text(
-                            title,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              color: foregroundColor,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            subtitle,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: foregroundColor,
+                          Icon(icon, color: foregroundColor, size: 20),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              title,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                color: foregroundColor,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ],
+                      )
+                    : Row(
+                        children: <Widget>[
+                          Icon(icon, color: foregroundColor),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Text(
+                                  title,
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    color: foregroundColor,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  subtitle,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: foregroundColor,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(Icons.chevron_right, color: foregroundColor),
+                        ],
                       ),
-                    ),
-                    Icon(Icons.chevron_right, color: foregroundColor),
-                  ],
-                ),
               ),
             ),
           ),
@@ -1169,6 +1219,7 @@ class _SearchAndSortBar extends StatelessWidget {
           ),
         );
 
+        final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
         if (constraints.maxWidth >= 520) {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1176,6 +1227,18 @@ class _SearchAndSortBar extends StatelessWidget {
               Expanded(flex: 3, child: searchField),
               const SizedBox(width: 10),
               Expanded(flex: 2, child: sortField),
+            ],
+          );
+        }
+        // Phones at normal text size: one row, so the sender list starts
+        // sooner. Large accessibility text keeps the stacked layout.
+        if (constraints.maxWidth >= 340 && textScale < 1.3) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Expanded(child: searchField),
+              const SizedBox(width: 8),
+              Expanded(child: sortField),
             ],
           );
         }
