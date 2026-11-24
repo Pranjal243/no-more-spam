@@ -606,7 +606,8 @@ void main() {
       // Sender displays volume, frequency, last seen, and unsub method.
       await _scrollToSender(tester, find.text('20 emails'));
       expect(find.text('20 emails'), findsOneWidget);
-      expect(find.text('12.5/mo'), findsOneWidget);
+      // 12.5/mo is shown rounded: rates >= 10 display as whole numbers.
+      expect(find.text('13/mo'), findsOneWidget);
       expect(find.text('Last: Oct 20, 2026'), findsOneWidget);
       expect(find.text('One-click'), findsWidgets);
 
