@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../analysis/analysis_models.dart';
 import '../../analysis/inbox_analysis_engine.dart';
 import '../../core/models/message_header.dart';
+import '../../data/app_local_data_store.dart';
 import '../../data/local_sync_state_store.dart';
 import '../../data/secure_credential_store.dart';
 import '../../data/sync_state_repository.dart';
@@ -19,6 +20,41 @@ import '../review/review_dashboard_controller.dart';
 import '../screens/connect_screen.dart';
 import '../screens/finish_screen.dart';
 import '../screens/review_screen.dart';
+
+/// Local stores shared by the onboarding session and the Review controller.
+typedef SharedLocalStores = ({
+  SenderAggregateStore aggregateStore,
+  SyncStateRepository syncStateRepository,
+});
+
+/// Resolves the stores that the onboarding session (which wipes local data)
+/// and the Review controller (which reads and writes it) must share.
+///
+/// A store implementing both roles serves both. Any role still missing falls
+/// back to one [AppLocalDataStore] created by [createDefault], so with nothing
+/// injected (production) both roles get the same on-device store and
+/// "Wipe local data" removes exactly what Review persisted.
+@visibleForTesting
+SharedLocalStores resolveSharedLocalStores({
+  SenderAggregateStore? aggregateStore,
+  SyncStateRepository? syncStateRepository,
+  AppLocalDataStore Function() createDefault = AppLocalDataStore.new,
+}) {
+  var aggregates = aggregateStore;
+  var sync = syncStateRepository;
+  if (aggregates == null && sync is SenderAggregateStore) {
+    aggregates = sync as SenderAggregateStore;
+  }
+  if (sync == null && aggregates is SyncStateRepository) {
+    sync = aggregates as SyncStateRepository;
+  }
+  if (aggregates == null || sync == null) {
+    final appStore = createDefault();
+    aggregates ??= appStore;
+    sync ??= appStore;
+  }
+  return (aggregateStore: aggregates, syncStateRepository: sync);
+}
 
 /// Primary scaffold hosting Connect, Review, and Finish destinations.
 class AppShell extends StatefulWidget {
@@ -98,17 +134,29 @@ class _AppShellState extends State<AppShell> {
   late final ReviewDashboardController _reviewController;
   late final bool _ownsReviewController;
   bool _wasConnected = false;
+  late final SenderAggregateStore _aggregateStore;
+  late final SyncStateRepository _syncStateRepository;
+
+  void _resolveLocalStores() {
+    final stores = resolveSharedLocalStores(
+      aggregateStore: widget.aggregateStore,
+      syncStateRepository: widget.syncStateRepository,
+    );
+    _aggregateStore = stores.aggregateStore;
+    _syncStateRepository = stores.syncStateRepository;
+  }
 
   @override
   void initState() {
     super.initState();
+    _resolveLocalStores();
     _ownsSessionController = widget.sessionController == null;
     _sessionController = widget.sessionController ??
         OnboardingSessionController(
           credentialStore: widget.credentialStore,
-          syncStateRepository: widget.syncStateRepository,
+          syncStateRepository: _syncStateRepository,
           progressStore: widget.progressStore,
-          aggregateStore: widget.aggregateStore,
+          aggregateStore: _aggregateStore,
         );
     _wasConnected = _sessionController.connectedGuide != null;
     _sessionController.addListener(_onSessionChanged);
@@ -118,8 +166,8 @@ class _AppShellState extends State<AppShell> {
         widget.credentialStore ?? SecureCredentialStore();
     _reviewController = widget.reviewController ??
         ReviewDashboardController(
-          aggregateStore: widget.aggregateStore,
-          syncStateRepository: widget.syncStateRepository,
+          aggregateStore: _aggregateStore,
+          syncStateRepository: _syncStateRepository,
           credentialStore: effectiveCredStore,
           clientFactory: widget.clientFactory,
           analysisEngine: widget.analysisEngine,
@@ -188,7 +236,7 @@ class _AppShellState extends State<AppShell> {
       ),
       ReviewScreen(
         controller: _reviewController,
-        aggregateStore: widget.aggregateStore,
+        aggregateStore: _aggregateStore,
         analysisEngine: widget.analysisEngine,
         onOpenStillReceiving: widget.onOpenStillReceiving,
         onOpenDeletionGuide: widget.onOpenDeletionGuide,

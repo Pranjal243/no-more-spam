@@ -757,9 +757,12 @@ void main() {
     testWidgets(
         'AppShell launches scan on Continue to Review and resets on wipe',
         (tester) async {
+      final store = InMemoryLocalDataStore();
       final session = OnboardingSessionController(
         credentialStore: _FakeCredentialStore(),
         progressStore: InMemoryWizardProgressStore(),
+        aggregateStore: store,
+        syncStateRepository: store,
       );
       addTearDown(session.dispose);
 
@@ -770,6 +773,7 @@ void main() {
           linkOpener: _NoOpLinkOpener(),
           connectionTester: _FakeConnectionTester(),
           sessionController: session,
+          aggregateStore: store,
           analysisEngine: const InboxAnalysisEngine(useIsolate: false),
           scanMailbox: () async => _sampleHeaders(),
         ),
@@ -834,6 +838,7 @@ void main() {
         find.byKey(const Key('scan_summary_review_button')),
         findsOneWidget,
       );
+      expect(await store.loadAll(), isNotEmpty);
 
       await tester.tap(find.text('Finish'));
       await tester.pumpAndSettle();
@@ -841,6 +846,7 @@ void main() {
       await tester.ensureVisible(wipeBtn);
       await tester.tap(wipeBtn);
       await tester.pumpAndSettle();
+      expect(await store.loadAll(), isEmpty);
 
       await tester.tap(find.text('Review'));
       await tester.pumpAndSettle();
