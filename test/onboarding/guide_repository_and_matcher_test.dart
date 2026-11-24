@@ -208,6 +208,55 @@ void main() {
       );
       expect(ProviderDomainMatcher.matchProviderId('not-an-email'), isNull);
     });
+
+    test('validates email format and matches against chosen provider guide',
+        () async {
+      expect(
+        ProviderDomainMatcher.isValidEmailFormat('name@gmail.com'),
+        isTrue,
+      );
+      expect(
+        ProviderDomainMatcher.isValidEmailFormat('alice.smith+1@yahoo.co.uk'),
+        isTrue,
+      );
+      expect(ProviderDomainMatcher.isValidEmailFormat(''), isFalse);
+      expect(ProviderDomainMatcher.isValidEmailFormat('not-an-email'), isFalse);
+      expect(ProviderDomainMatcher.isValidEmailFormat('name@gmail'), isFalse);
+      expect(ProviderDomainMatcher.isValidEmailFormat('name@gmail.'), isFalse);
+      expect(
+        ProviderDomainMatcher.isValidEmailFormat('name @gmail.com'),
+        isFalse,
+      );
+
+      final repository = GuideRepository(assetBundle: rootBundle);
+      final catalog = await repository.loadBundled();
+      final gmail = catalog.byId('gmail_imap')!;
+      final yahoo = catalog.byId('yahoo_imap')!;
+      final icloud = catalog.byId('icloud_imap')!;
+
+      expect(
+        ProviderDomainMatcher.matchesGuideDomains('name@gmail.com', gmail),
+        isTrue,
+      );
+      expect(
+        ProviderDomainMatcher.matchesGuideDomains('name@googlemail.com', gmail),
+        isTrue,
+      );
+      expect(
+        ProviderDomainMatcher.matchesGuideDomains('name@yahoo.com', gmail),
+        isFalse,
+      );
+      expect(
+        ProviderDomainMatcher.matchesGuideDomains('name@yahoo.co.jp', yahoo),
+        isTrue,
+      );
+      expect(
+        ProviderDomainMatcher.matchesGuideDomains('name@me.com', icloud),
+        isTrue,
+      );
+      expect(ProviderDomainMatcher.indefiniteArticleFor('Gmail'), 'a');
+      expect(ProviderDomainMatcher.indefiniteArticleFor('iCloud Mail'), 'an');
+    });
   });
 
   group('FileWizardProgressStore', () {

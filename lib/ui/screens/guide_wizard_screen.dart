@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../l10n/app_localizations.dart';
 import '../../onboarding/link_opener.dart';
 import '../../onboarding/mailbox_connection_tester.dart';
+import '../../onboarding/provider_domain_matcher.dart';
 import '../../onboarding/provider_guides.dart';
 import '../../onboarding/wizard_progress_store.dart';
 import '../../providers/imap/imap_config.dart';
@@ -23,6 +24,7 @@ class GuideWizardScreen extends StatefulWidget {
     required this.onExitToProviders,
     this.initialStepIndex = 0,
     this.initialEmail = '',
+    this.onEmailChanged,
     this.onConnected,
     this.onContinueToReview,
     super.key,
@@ -49,6 +51,9 @@ class GuideWizardScreen extends StatefulWidget {
   /// Optional session email prefilled from [ProviderTilesScreen].
   final String initialEmail;
 
+  /// Notified whenever the user edits the email on the final step.
+  final ValueChanged<String>? onEmailChanged;
+
   /// Notified once [connectionTester.testAndSave] succeeds.
   final ValueChanged<ProviderGuide>? onConnected;
 
@@ -63,7 +68,9 @@ class _GuideWizardScreenState extends State<GuideWizardScreen> {
   late int _stepIndex;
   late final TextEditingController _emailController;
   late final TextEditingController _passwordController;
+  late final FocusNode _emailFocusNode;
 
+  late bool _editingEmail;
   bool _obscurePassword = true;
   bool _testing = false;
   bool _connected = false;
@@ -79,6 +86,8 @@ class _GuideWizardScreenState extends State<GuideWizardScreen> {
     _stepIndex = widget.initialStepIndex.clamp(0, maxIndex);
     _emailController = TextEditingController(text: widget.initialEmail);
     _passwordController = TextEditingController();
+    _emailFocusNode = FocusNode();
+    _editingEmail = widget.initialEmail.trim().isEmpty;
     unawaited(_persistStep());
   }
 
@@ -88,6 +97,7 @@ class _GuideWizardScreenState extends State<GuideWizardScreen> {
     if (oldWidget.guide.id != widget.guide.id) {
       final maxIndex = widget.guide.steps.length - 1;
       _stepIndex = widget.initialStepIndex.clamp(0, maxIndex);
+      _editingEmail = _emailController.text.trim().isEmpty;
       _statusMessage = null;
       _connected = false;
       _showClearClipboardOffer = false;
@@ -98,9 +108,21 @@ class _GuideWizardScreenState extends State<GuideWizardScreen> {
 
   @override
   void dispose() {
+    _emailFocusNode.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  void _startEditingEmail() {
+    setState(() {
+      _editingEmail = true;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _editingEmail) {
+        _emailFocusNode.requestFocus();
+      }
+    });
   }
 
   Future<void> _persistStep() {
@@ -194,9 +216,19 @@ class _GuideWizardScreenState extends State<GuideWizardScreen> {
     final email = _emailController.text.trim();
     final password = ImapConfig.normalizeAppPassword(_passwordController.text);
 
-    if (email.isEmpty || !email.contains('@')) {
+    if (email.isEmpty) {
       setState(() {
+        _editingEmail = true;
         _statusMessage = l10n.wizardInputEmailRequired;
+        _statusIsError = true;
+        _connected = false;
+      });
+      return;
+    }
+    if (!ProviderDomainMatcher.isValidEmailFormat(email)) {
+      setState(() {
+        _editingEmail = true;
+        _statusMessage = l10n.wizardInputEmailInvalid;
         _statusIsError = true;
         _connected = false;
       });
@@ -425,23 +457,135 @@ class _GuideWizardScreenState extends State<GuideWizardScreen> {
     ThemeData theme,
   ) {
     final colors = theme.colorScheme;
+    final trimmedEmail = _emailController.text.trim();
+    final hasEmail = trimmedEmail.isNotEmpty;
+    final emailFormatValid =
+        !hasEmail || ProviderDomainMatcher.isValidEmailFormat(trimmedEmail);
+    final showDomainMismatchHint = hasEmail &&
+        emailFormatValid &&
+        !ProviderDomainMatcher.matchesGuideDomains(trimmedEmail, widget.guide);
+    final String? emailErrorText;
+    if (!emailFormatValid) {
+      emailErrorText = l10n.wizardInputEmailInvalid;
+    } else {
+      emailErrorText = null;
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        TextField(
-          key: const Key('wizard_input_email_field'),
-          controller: _emailController,
-          enabled: !_testing,
-          keyboardType: TextInputType.emailAddress,
-          autocorrect: false,
-          autofillHints: const <String>[AutofillHints.email],
-          decoration: InputDecoration(
-            labelText: l10n.wizardInputEmailLabel,
-            hintText: l10n.wizardInputEmailHint,
-            border: const OutlineInputBorder(),
-            prefixIcon: const Icon(Icons.email_outlined),
+        if (!_editingEmail && hasEmail) ...<Widget>[
+          Semantics(
+            container: true,
+            label: l10n.wizardSigningInAs(trimmedEmail),
+            child: Container(
+              key: const Key('wizard_signing_in_as_row'),
+              padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
+              decoration: BoxDecoration(
+                color: colors.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: colors.outlineVariant),
+              ),
+              child: Row(
+                children: <Widget>[
+                  Icon(
+                    Icons.email_outlined,
+                    size: 20,
+                    color: colors.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      l10n.wizardSigningInAs(trimmedEmail),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: colors.onSurface,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    key: const Key('wizard_edit_email_button'),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: _testing ? null : _startEditingEmail,
+                    child: Text(l10n.wizardEditEmailLabel),
+                  ),
+                ],
+              ),
+            ),
           ),
-        ),
+          if (!emailFormatValid) ...<Widget>[
+            const SizedBox(height: 8),
+            Text(
+              l10n.wizardInputEmailInvalid,
+              style: theme.textTheme.bodySmall?.copyWith(color: colors.error),
+            ),
+          ],
+        ] else
+          TextField(
+            key: const Key('wizard_input_email_field'),
+            controller: _emailController,
+            focusNode: _emailFocusNode,
+            enabled: !_testing,
+            keyboardType: TextInputType.emailAddress,
+            autocorrect: false,
+            autofillHints: const <String>[AutofillHints.email],
+            onChanged: (value) {
+              setState(() {
+                if (_statusIsError) {
+                  _statusMessage = null;
+                  _statusIsError = false;
+                }
+              });
+              widget.onEmailChanged?.call(value.trim());
+            },
+            decoration: InputDecoration(
+              labelText: l10n.wizardInputEmailLabel,
+              hintText: l10n.wizardInputEmailHint,
+              border: const OutlineInputBorder(),
+              prefixIcon: const Icon(Icons.email_outlined),
+              errorText: emailErrorText,
+              errorMaxLines: 2,
+            ),
+          ),
+        if (showDomainMismatchHint) ...<Widget>[
+          const SizedBox(height: 8),
+          Semantics(
+            liveRegion: true,
+            child: Container(
+              key: const Key('wizard_email_domain_hint'),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: colors.secondaryContainer,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Icon(
+                    Icons.info_outline,
+                    size: 18,
+                    color: colors.onSecondaryContainer,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      l10n.wizardEmailDomainMismatchHint(
+                        ProviderDomainMatcher.indefiniteArticleFor(
+                          widget.guide.displayName,
+                        ),
+                        widget.guide.displayName,
+                      ),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSecondaryContainer,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 14),
         TextField(
           key: const Key('wizard_input_password_field'),

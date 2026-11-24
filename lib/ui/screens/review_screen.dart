@@ -189,9 +189,8 @@ class _ReviewScreenState extends State<ReviewScreen>
     if (messenger == null) {
       return;
     }
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _openCategoryPicker(SenderAnalysis sender) async {
@@ -239,17 +238,11 @@ class _ReviewScreenState extends State<ReviewScreen>
                 const Divider(),
               ],
               for (final category in SenderCategory.values)
-                ListTile(
-                  key: Key('category_picker_option_${category.name}'),
-                  minTileHeight: 48,
-                  leading: Icon(
-                    category == sender.effectiveCategory
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_off,
-                  ),
-                  title: Text(localizedCategoryLabel(l10n, category)),
-                  selected: category == sender.effectiveCategory,
-                  onTap: () => closeWith((reset: false, category: category)),
+                _buildCategoryOption(
+                  l10n: l10n,
+                  category: category,
+                  effectiveCategory: sender.effectiveCategory,
+                  onPick: closeWith,
                 ),
             ],
           ),
@@ -268,6 +261,29 @@ class _ReviewScreenState extends State<ReviewScreen>
         selectedChoice.category,
       );
     }
+  }
+
+  Widget _buildCategoryOption({
+    required AppLocalizations l10n,
+    required SenderCategory category,
+    required SenderCategory effectiveCategory,
+    required void Function(_CategoryChoice choice) onPick,
+  }) {
+    final selected = category == effectiveCategory;
+    final IconData leadingIcon;
+    if (selected) {
+      leadingIcon = Icons.radio_button_checked;
+    } else {
+      leadingIcon = Icons.radio_button_off;
+    }
+    return ListTile(
+      key: Key('category_picker_option_${category.name}'),
+      minTileHeight: 48,
+      leading: Icon(leadingIcon),
+      title: Text(localizedCategoryLabel(l10n, category)),
+      selected: selected,
+      onTap: () => onPick((reset: false, category: category)),
+    );
   }
 
   @override
@@ -302,9 +318,12 @@ class _ReviewScreenState extends State<ReviewScreen>
     final filtered = _controller.filteredSenders;
     final counts = _controller.categoryCounts;
     final activeCategory = _controller.selectedCategory;
-    final activeCategoryLabel = activeCategory == null
-        ? l10n.reviewCategoryAll
-        : localizedCategoryLabel(l10n, activeCategory);
+    final String activeCategoryLabel;
+    if (activeCategory == null) {
+      activeCategoryLabel = l10n.reviewCategoryAll;
+    } else {
+      activeCategoryLabel = localizedCategoryLabel(l10n, activeCategory);
+    }
     final keptInCategory = _controller.keptCountForCategory(activeCategory);
     final restInCategory = _controller.remainingCountForCategory(
       activeCategory,
@@ -605,9 +624,8 @@ class _MetricTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final semanticText = badge == null
-        ? '$label: $value'
-        : '$label: $value, $badge';
+    final badgeSuffix = badge == null ? '' : ', $badge';
+    final semanticText = '$label: $value$badgeSuffix';
 
     return Semantics(
       container: true,
@@ -845,20 +863,24 @@ class _CategoryTabStrip extends StatelessWidget {
             ),
           ),
           for (final category in SenderCategory.values)
-            Tab(
-              key: Key('category_tab_${category.name}'),
-              height: 48,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                child: Center(
-                  child: Text(
-                    '${localizedCategoryLabel(l10n, category)} '
-                    '(${counts[category] ?? 0})',
-                  ),
-                ),
-              ),
-            ),
+            _buildCategoryTab(l10n, category, counts[category] ?? 0),
         ],
+      ),
+    );
+  }
+
+  Tab _buildCategoryTab(
+    AppLocalizations l10n,
+    SenderCategory category,
+    int count,
+  ) {
+    final label = localizedCategoryLabel(l10n, category);
+    return Tab(
+      key: Key('category_tab_${category.name}'),
+      height: 48,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+        child: Center(child: Text('$label ($count)')),
       ),
     );
   }
@@ -887,6 +909,22 @@ class _SearchAndSortBar extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
+        final Widget? clearButton;
+        if (searchQuery.isEmpty) {
+          clearButton = null;
+        } else {
+          clearButton = IconButton(
+            key: const Key('review_clear_search_button'),
+            tooltip: l10n.reviewClearSearchLabel,
+            constraints: const BoxConstraints(
+              minWidth: 48,
+              minHeight: 48,
+            ),
+            onPressed: onClearSearch,
+            icon: const Icon(Icons.clear),
+          );
+        }
+
         final searchField = TextField(
           key: const Key('review_search_field'),
           controller: searchController,
@@ -896,18 +934,7 @@ class _SearchAndSortBar extends StatelessWidget {
             hintText: l10n.reviewSearchHint,
             prefixIcon: const Icon(Icons.search),
             border: const OutlineInputBorder(),
-            suffixIcon: searchQuery.isEmpty
-                ? null
-                : IconButton(
-                    key: const Key('review_clear_search_button'),
-                    tooltip: l10n.reviewClearSearchLabel,
-                    constraints: const BoxConstraints(
-                      minWidth: 48,
-                      minHeight: 48,
-                    ),
-                    onPressed: onClearSearch,
-                    icon: const Icon(Icons.clear),
-                  ),
+            suffixIcon: clearButton,
           ),
         );
 
@@ -1131,6 +1158,12 @@ class _SenderDashboardCard extends StatelessWidget {
     final isUnsubscribe = selection == SenderSelectionState.unsubscribe;
 
     final editLabel = '${l10n.reviewEditCategoryTitle}: $title, $categoryText';
+    final IconData unsubIcon;
+    if (isUnsubscribe) {
+      unsubIcon = Icons.unsubscribe;
+    } else {
+      unsubIcon = Icons.unsubscribe_outlined;
+    }
     final Color borderColor;
     if (isKept) {
       borderColor = scheme.primary;
@@ -1223,9 +1256,7 @@ class _SenderDashboardCard extends StatelessWidget {
                   child: _DispositionButton(
                     buttonKey: Key('sender_unsub_btn_${sender.senderKey}'),
                     selected: isUnsubscribe,
-                    icon: isUnsubscribe
-                        ? Icons.unsubscribe
-                        : Icons.unsubscribe_outlined,
+                    icon: unsubIcon,
                     label: l10n.reviewUnsubscribeButtonLabel,
                     selectedBackground: scheme.errorContainer,
                     selectedForeground: scheme.onErrorContainer,

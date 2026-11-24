@@ -71,6 +71,10 @@ abstract class AppLocalizations {
   String get wizardInputEmailLabel;
   String get wizardInputEmailHint;
   String get wizardInputEmailRequired;
+  String get wizardInputEmailInvalid;
+  String wizardSigningInAs(String email);
+  String get wizardEditEmailLabel;
+  String wizardEmailDomainMismatchHint(String article, String providerName);
   String get wizardInputPasswordLabel;
   String get wizardInputPasswordHint;
   String get wizardInputPasswordRequired;

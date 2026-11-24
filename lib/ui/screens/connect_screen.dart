@@ -130,6 +130,9 @@ class _ConnectScreenState extends State<ConnectScreen> {
         connectionTester: _connectionTester,
         initialStepIndex: _restoredStepIndex,
         initialEmail: _sessionEmail,
+        onEmailChanged: (email) {
+          _sessionEmail = email;
+        },
         onExitToProviders: _exitGuide,
         onConnected: (guide) {
           widget.sessionController?.markConnected(guide);
