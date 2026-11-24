@@ -10,9 +10,10 @@
         </intent>
     </queries>
     <application
-        android:label="InboxReset"
+        android:label="Off My List"
         android:name="${applicationName}"
         android:allowBackup="false"
+        android:usesCleartextTraffic="false"
         android:icon="@mipmap/ic_launcher">
         <activity
             android:name=".MainActivity"
