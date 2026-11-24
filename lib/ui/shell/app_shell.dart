@@ -134,6 +134,7 @@ class _AppShellState extends State<AppShell> {
   late final ReviewDashboardController _reviewController;
   late final bool _ownsReviewController;
   bool _wasConnected = false;
+  int _seenConnectionCount = 0;
   late final SenderAggregateStore _aggregateStore;
   late final SyncStateRepository _syncStateRepository;
 
@@ -159,6 +160,7 @@ class _AppShellState extends State<AppShell> {
           aggregateStore: _aggregateStore,
         );
     _wasConnected = _sessionController.connectedGuide != null;
+    _seenConnectionCount = _sessionController.connectionCount;
     _sessionController.addListener(_onSessionChanged);
 
     _ownsReviewController = widget.reviewController == null;
@@ -196,6 +198,12 @@ class _AppShellState extends State<AppShell> {
   void _onSessionChanged() {
     final guide = _sessionController.connectedGuide;
     final connected = guide != null;
+    if (_sessionController.connectionCount != _seenConnectionCount) {
+      _seenConnectionCount = _sessionController.connectionCount;
+      // A newly connected mailbox may be a different account: do not continue
+      // from the previous account's sync checkpoint.
+      _reviewController.requireFullScan();
+    }
     if (connected) {
       _reviewController.setActiveProviderId(guide.id);
       _reviewController.setHasStoredCredentials(true);

@@ -17,6 +17,7 @@ import '../../data/sync_state_repository.dart';
 import '../../providers/email_provider.dart';
 import '../../providers/imap/cancellation_token.dart';
 import '../../providers/imap/imap_config.dart';
+import '../../providers/imap/imap_fetch_result.dart';
 import '../../providers/imap/imap_reader_service.dart';
 import '../../providers/provider_preset.dart';
 
@@ -29,6 +30,22 @@ typedef ScanMailboxWithProgress = Future<List<MessageHeader>> Function(
 typedef _ResolvedStores = ({
   SenderAggregateStore? aggregateStore,
   SyncStateRepository? syncStateRepository,
+});
+
+/// Fetches headers newer than [start] from the mailbox described by
+/// [config]. The default implementation uses [ImapReaderService] (TLS,
+/// read-only `EXAMINE` + `BODY.PEEK`); tests inject a scripted mailbox.
+typedef MailboxHeaderFetcher = Future<ImapFetchResult> Function({
+  required ImapConfig config,
+  required SyncState start,
+  required CancellationToken cancellationToken,
+  required void Function(HeaderSyncProgress progress) onProgress,
+});
+
+typedef _FetchedHeaders = ({
+  List<MessageHeader> headers,
+  bool incremental,
+  SyncState? syncState,
 });
 
 typedef _StoredCred = ({
@@ -117,7 +134,9 @@ final class ReviewDashboardController extends ChangeNotifier {
     bool? initialHasCredentials,
     Future<List<MessageHeader>> Function()? scanMailbox,
     ScanMailboxWithProgress? scanMailboxProgress,
+    @visibleForTesting MailboxHeaderFetcher? headerFetcher,
   })  : _aggregateStore = aggregateStore,
+        _headerFetcher = headerFetcher,
         _syncStateRepository = syncStateRepository,
         _credentialStore = credentialStore,
         _clientFactory = clientFactory,
@@ -145,6 +164,7 @@ final class ReviewDashboardController extends ChangeNotifier {
   final InboxAnalysisEngine _analysisEngine;
   final Future<List<MessageHeader>> Function()? _scanMailbox;
   final ScanMailboxWithProgress? _scanMailboxProgress;
+  final MailboxHeaderFetcher? _headerFetcher;
 
   ReviewFlowStage _stage;
   InboxAnalysisResult? _result;
@@ -158,6 +178,9 @@ final class ReviewDashboardController extends ChangeNotifier {
   ReviewScanIssue _scanIssue = ReviewScanIssue.none;
   CancellationToken? _activeCancellationToken;
   int _scanRunId = 0;
+  bool _forceFullScan = false;
+
+  static const String _scanFolder = 'INBOX';
 
   final Map<String, SenderSelectionState> _selections = {};
 
@@ -482,6 +505,8 @@ final class ReviewDashboardController extends ChangeNotifier {
       final stores = await _resolveStores();
       final aggStore = stores.aggregateStore;
       final List<MessageHeader> headers;
+      var incremental = false;
+      SyncState? nextSyncState;
 
       if (_scanMailboxProgress != null) {
         headers = await _scanMailboxProgress(token, (progress) {
@@ -493,11 +518,14 @@ final class ReviewDashboardController extends ChangeNotifier {
       } else if (_scanMailbox != null) {
         headers = await _scanMailbox();
       } else {
-        headers = await _fetchHeadersOverImap(
+        final fetched = await _fetchHeadersOverImap(
           runId: runId,
           token: token,
           stores: stores,
         );
+        headers = fetched.headers;
+        incremental = fetched.incremental;
+        nextSyncState = fetched.syncState;
       }
 
       token.throwIfCancelled();
@@ -505,17 +533,25 @@ final class ReviewDashboardController extends ChangeNotifier {
         return;
       }
 
+      // Last cancellation point. From here the aggregates and then the sync
+      // checkpoint are saved back to back: a checkpoint must never advance
+      // past messages whose aggregates were not saved (they would be skipped
+      // forever), and cancelling before this point saves nothing at all.
       final InboxAnalysisResult computed;
       if (aggStore != null) {
         computed = await _analysisEngine.analyzeAndPersist(
           headers,
           aggregateStore: aggStore,
+          mergeWithExisting: incremental,
         );
       } else {
         computed = await _analysisEngine.analyze(headers);
       }
+      if (nextSyncState != null) {
+        await stores.syncStateRepository?.save(nextSyncState);
+      }
+      _forceFullScan = false;
 
-      token.throwIfCancelled();
       if (_scanRunId != runId) {
         return;
       }
@@ -575,7 +611,7 @@ final class ReviewDashboardController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<List<MessageHeader>> _fetchHeadersOverImap({
+  Future<_FetchedHeaders> _fetchHeadersOverImap({
     required int runId,
     required CancellationToken token,
     required _ResolvedStores stores,
@@ -603,36 +639,90 @@ final class ReviewDashboardController extends ChangeNotifier {
       appPassword: matched.credentials.secret,
       providerId: matched.providerId,
     );
-    final imap = ImapReaderService(
-      config: config,
-      credentialStore: credStore,
-      syncStateRepository: stores.syncStateRepository,
-      aggregateStore: stores.aggregateStore,
-      clientFactory: _clientFactory,
-    );
 
-    const folder = 'INBOX';
-    final initialState = SyncState(
-      providerId: config.providerId,
-      folder: folder,
-      uidValidity: 0,
-      lastSyncedUid: 0,
-      lastSyncedAt: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+    final saved = await _usableCheckpoint(config.providerId, stores);
+    final startState = saved ??
+        SyncState(
+          providerId: config.providerId,
+          folder: _scanFolder,
+          uidValidity: 0,
+          lastSyncedUid: 0,
+          lastSyncedAt: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+        );
+    void onProgress(HeaderSyncProgress progress) {
+      if (_scanRunId == runId && !token.isCancelled) {
+        _scanProgress = progress;
+        notifyListeners();
+      }
+    }
+
+    final fetcher = _headerFetcher;
+    final ImapFetchResult fetchResult;
+    if (fetcher != null) {
+      fetchResult = await fetcher(
+        config: config,
+        start: startState,
+        cancellationToken: token,
+        onProgress: onProgress,
+      );
+    } else {
+      final imap = ImapReaderService(
+        config: config,
+        credentialStore: credStore,
+        syncStateRepository: stores.syncStateRepository,
+        aggregateStore: stores.aggregateStore,
+        clientFactory: _clientFactory,
+      );
+      fetchResult = await imap.fetchNewHeaders(
+        startState,
+        cancellationToken: token,
+        onProgress: onProgress,
+      );
+    }
+    // Incremental only if the server kept the same UIDVALIDITY; otherwise the
+    // reader re-fetched everything and the saved aggregates must be replaced.
+    final incremental =
+        saved != null && fetchResult.syncState.uidValidity == saved.uidValidity;
+    return (
+      headers: fetchResult.messages
+          .map((message) => message.toMessageHeader())
+          .toList(growable: false),
+      incremental: incremental,
+      syncState: fetchResult.syncState,
     );
-    final fetchResult = await imap.fetchNewHeaders(
-      initialState,
-      cancellationToken: token,
-      onProgress: (progress) {
-        if (_scanRunId == runId && !token.isCancelled) {
-          _scanProgress = progress;
-          notifyListeners();
-        }
-      },
-    );
-    await stores.syncStateRepository?.save(fetchResult.syncState);
-    return fetchResult.messages
-        .map((message) => message.toMessageHeader())
-        .toList(growable: false);
+  }
+
+  /// The saved incremental-sync checkpoint for [providerId], or `null` when a
+  /// full scan is required: after a (re)connection, when nothing has been
+  /// synced yet, or when there are no saved aggregates to merge into.
+  Future<SyncState?> _usableCheckpoint(
+    String providerId,
+    _ResolvedStores stores,
+  ) async {
+    final repository = stores.syncStateRepository;
+    final aggregateStore = stores.aggregateStore;
+    if (_forceFullScan || repository == null || aggregateStore == null) {
+      return null;
+    }
+    try {
+      final saved = await repository.load(providerId, _scanFolder);
+      if (saved == null || saved.lastSyncedUid <= 0 || saved.uidValidity == 0) {
+        return null;
+      }
+      final aggregates = await aggregateStore.loadAll();
+      return aggregates.isEmpty ? null : saved;
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Makes the next scan a full one instead of continuing from the saved
+  /// checkpoint. Called when a mailbox is (re)connected, because the saved
+  /// checkpoint may belong to a different account on the same provider.
+  /// Saved aggregates and category edits are kept; the full scan replaces the
+  /// aggregates and re-applies the edits.
+  void requireFullScan() {
+    _forceFullScan = true;
   }
 
   Future<_ResolvedStores> _resolveStores() async {
