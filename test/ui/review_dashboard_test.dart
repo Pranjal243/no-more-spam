@@ -307,6 +307,34 @@ Widget _wrapScreen(
   );
 }
 
+/// Scrolls the review dashboard's vertical list until [finder] is built and
+/// visible.
+///
+/// Sender rows live in a lazy SliverList below a tall header, so rows that
+/// start outside the viewport plus cache extent are not built yet and
+/// `ensureVisible` cannot reach them.
+Future<void> _scrollToSender(WidgetTester tester, Finder finder) async {
+  await tester.scrollUntilVisible(
+    finder,
+    200,
+    scrollable: find
+        .byWidgetPredicate(
+          (widget) =>
+              widget is Scrollable &&
+              axisDirectionToAxis(widget.axisDirection) == Axis.vertical,
+        )
+        .first,
+  );
+  await tester.pumpAndSettle();
+}
+
+/// Scrolls back to a header control (search, sort) after the test has
+/// scrolled down into the sender list, where the header is offstage.
+Future<void> _scrollToHeader(WidgetTester tester, Key key) async {
+  await tester.ensureVisible(find.byKey(key, skipOffstage: false));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   group('Step 5 ReviewDashboardController', () {
     test('enters summary after first scan and computes metrics', () async {
@@ -576,12 +604,14 @@ void main() {
       expect(deletionTarget, isNull);
 
       // Sender displays volume, frequency, last seen, and unsub method.
+      await _scrollToSender(tester, find.text('20 emails'));
       expect(find.text('20 emails'), findsOneWidget);
       expect(find.text('12.5/mo'), findsOneWidget);
       expect(find.text('Last: Oct 20, 2026'), findsOneWidget);
       expect(find.text('One-click'), findsWidgets);
 
       // Search and filtered empty state recovery.
+      await _scrollToHeader(tester, const Key('review_search_field'));
       await tester.enterText(
         find.byKey(const Key('review_search_field')),
         'zzz-no-match',
@@ -594,8 +624,8 @@ void main() {
       expect(find.text('ShopDeals'), findsOneWidget);
 
       // Sort dropdown changes ordering cleanly.
+      await _scrollToHeader(tester, const Key('review_sort_dropdown'));
       final sortDropdown = find.byKey(const Key('review_sort_dropdown'));
-      await tester.ensureVisible(sortDropdown);
       await tester.tap(sortDropdown);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Name A–Z').last);
@@ -606,7 +636,7 @@ void main() {
       final categoryBtn = find.byKey(
         const Key('sender_category_btn_domain:chase.example'),
       );
-      await tester.ensureVisible(categoryBtn);
+      await _scrollToSender(tester, categoryBtn);
       await tester.tap(categoryBtn);
       await tester.pumpAndSettle();
 
@@ -625,7 +655,7 @@ void main() {
       final senderDeleteBtn = find.byKey(
         const Key('sender_delete_btn_domain:chase.example'),
       );
-      await tester.ensureVisible(senderDeleteBtn);
+      await _scrollToSender(tester, senderDeleteBtn);
       await tester.tap(senderDeleteBtn);
       await tester.pumpAndSettle();
       expect(deletionTarget?.senderKey, 'domain:chase.example');
@@ -660,7 +690,7 @@ void main() {
       final keepSubstack = find.byKey(
         const Key('sender_keep_btn_list:tech-dispatch.substack.com'),
       );
-      await tester.ensureVisible(keepSubstack);
+      await _scrollToSender(tester, keepSubstack);
       await tester.tap(keepSubstack);
       await tester.pumpAndSettle();
 
@@ -744,7 +774,7 @@ void main() {
       }
       await tester.pumpAndSettle();
 
-      final gmailTile = find.byKey(const Key('provider_tile_gmail'));
+      final gmailTile = find.byKey(const Key('provider_tile_gmail_imap'));
       await tester.ensureVisible(gmailTile);
       await tester.tap(gmailTile);
       await tester.pumpAndSettle();
