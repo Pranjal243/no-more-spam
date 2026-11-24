@@ -463,4 +463,64 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reviewDeleteSenderTooltip => 'Delete my account';
+
+  @override
+  String get reviewSenderStillReceivingLabel => 'Still receiving';
+
+  @override
+  String get reviewDeleteAccountPlaceholder =>
+      'Account-deletion guides arrive soon. Full step-by-step guides come in '
+      'Step 7.';
+
+  @override
+  String get reviewStillReceivingPlaceholder =>
+      'Still receiving tracking arrives in Step 6.';
+
+  @override
+  String get reviewScanCancelButton => 'Cancel';
+
+  @override
+  String reviewScanProgressLabel(int fetched, int total) =>
+      'Scanned $fetched of $total messages';
+
+  @override
+  String reviewScanProgressIndeterminate(int fetched) =>
+      'Scanned $fetched messages…';
+
+  @override
+  String get reviewScanConnectPrompt =>
+      'Connect a mailbox on the Connect tab to enable scanning.';
+
+  @override
+  String get reviewEmptyNoResultsTitle => 'No subscriptions or mail found';
+
+  @override
+  String get reviewEmptyNoResultsBody =>
+      'We scanned your recent inbox headers and didn\'t find any recurring '
+      'senders or mailing lists yet.';
+
+  @override
+  String get reviewErrorOfflineTitle => 'You appear to be offline';
+
+  @override
+  String get reviewErrorOfflineBody =>
+      'Check your Wi-Fi or cellular connection, then try scanning again.';
+
+  @override
+  String get reviewErrorAuthFailedTitle => 'App password expired or rejected';
+
+  @override
+  String get reviewErrorAuthFailedBody =>
+      'Your mail provider rejected sign-in. Open the Connect tab to create a '
+      'new app password and reconnect.';
+
+  @override
+  String get reviewReconnectButton => 'Reconnect account';
+
+  @override
+  String get reviewScanCancelledNotice =>
+      'Scan cancelled. No changes were saved.';
+
+  @override
+  String get reviewRescanButton => 'Scan again';
 }

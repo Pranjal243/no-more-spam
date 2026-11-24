@@ -5,12 +5,14 @@ import 'analysis/inbox_analysis_engine.dart';
 import 'core/models/message_header.dart';
 import 'core/theme/app_theme.dart';
 import 'data/local_sync_state_store.dart';
+import 'data/sync_state_repository.dart';
 import 'l10n/app_localizations.dart';
 import 'onboarding/guide_repository.dart';
 import 'onboarding/link_opener.dart';
 import 'onboarding/mailbox_connection_tester.dart';
 import 'onboarding/onboarding_session.dart';
 import 'onboarding/wizard_progress_store.dart';
+import 'providers/imap/imap_reader_service.dart';
 import 'providers/provider_registry.dart';
 import 'ui/review/review_dashboard_controller.dart';
 import 'ui/shell/app_shell.dart';
@@ -26,6 +28,9 @@ class InboxResetApp extends StatelessWidget {
     this.connectionTester,
     this.sessionController,
     this.aggregateStore,
+    this.syncStateRepository,
+    this.credentialStore,
+    this.clientFactory,
     this.reviewController,
     this.analysisEngine = const InboxAnalysisEngine(),
     this.scanMailbox,
@@ -55,6 +60,15 @@ class InboxResetApp extends StatelessWidget {
 
   /// Optional persisted per-sender aggregate store.
   final SenderAggregateStore? aggregateStore;
+
+  /// Optional sync checkpoint repository override.
+  final SyncStateRepository? syncStateRepository;
+
+  /// Optional secure credential store override.
+  final CredentialStore? credentialStore;
+
+  /// Optional IMAP client factory override for mailbox scanning.
+  final ImapClientFactory? clientFactory;
 
   /// Optional Review flow controller override.
   final ReviewDashboardController? reviewController;
@@ -90,6 +104,9 @@ class InboxResetApp extends StatelessWidget {
         connectionTester: connectionTester,
         sessionController: sessionController,
         aggregateStore: aggregateStore,
+        syncStateRepository: syncStateRepository,
+        credentialStore: credentialStore,
+        clientFactory: clientFactory,
         reviewController: reviewController,
         analysisEngine: analysisEngine,
         scanMailbox: scanMailbox,

@@ -1,21 +1,22 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../analysis/analysis_models.dart';
 import '../../analysis/inbox_analysis_engine.dart';
 import '../../core/models/message_header.dart';
 import '../../data/local_sync_state_store.dart';
+import '../../data/secure_credential_store.dart';
+import '../../data/sync_state_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../onboarding/guide_repository.dart';
 import '../../onboarding/link_opener.dart';
 import '../../onboarding/mailbox_connection_tester.dart';
 import '../../onboarding/onboarding_session.dart';
 import '../../onboarding/wizard_progress_store.dart';
+import '../../providers/imap/imap_reader_service.dart';
 import '../review/review_dashboard_controller.dart';
 import '../screens/connect_screen.dart';
-import '../screens/debug_analysis_screen.dart';
 import '../screens/finish_screen.dart';
 import '../screens/review_screen.dart';
 
@@ -29,6 +30,9 @@ class AppShell extends StatefulWidget {
     this.connectionTester,
     this.sessionController,
     this.aggregateStore,
+    this.syncStateRepository,
+    this.credentialStore,
+    this.clientFactory,
     this.reviewController,
     this.analysisEngine = const InboxAnalysisEngine(),
     this.scanMailbox,
@@ -55,6 +59,15 @@ class AppShell extends StatefulWidget {
 
   /// Optional persisted per-sender aggregate store shared with Finish wipe.
   final SenderAggregateStore? aggregateStore;
+
+  /// Optional sync checkpoint repository shared with Finish wipe.
+  final SyncStateRepository? syncStateRepository;
+
+  /// Optional secure credential store override.
+  final CredentialStore? credentialStore;
+
+  /// Optional IMAP client factory override for mailbox scanning.
+  final ImapClientFactory? clientFactory;
 
   /// Optional Review flow controller override.
   final ReviewDashboardController? reviewController;
@@ -92,6 +105,8 @@ class _AppShellState extends State<AppShell> {
     _ownsSessionController = widget.sessionController == null;
     _sessionController = widget.sessionController ??
         OnboardingSessionController(
+          credentialStore: widget.credentialStore,
+          syncStateRepository: widget.syncStateRepository,
           progressStore: widget.progressStore,
           aggregateStore: widget.aggregateStore,
         );
@@ -99,14 +114,22 @@ class _AppShellState extends State<AppShell> {
     _sessionController.addListener(_onSessionChanged);
 
     _ownsReviewController = widget.reviewController == null;
+    final effectiveCredStore =
+        widget.credentialStore ?? SecureCredentialStore();
     _reviewController = widget.reviewController ??
         ReviewDashboardController(
           aggregateStore: widget.aggregateStore,
+          syncStateRepository: widget.syncStateRepository,
+          credentialStore: effectiveCredStore,
+          clientFactory: widget.clientFactory,
           analysisEngine: widget.analysisEngine,
+          activeProviderId: _sessionController.connectedGuide?.id,
+          initialHasCredentials: _wasConnected || widget.scanMailbox != null,
           scanMailbox: widget.scanMailbox,
         );
-    if (_ownsReviewController && widget.aggregateStore != null) {
-      unawaited(_reviewController.loadFromAggregateStore());
+    if (_ownsReviewController) {
+      unawaited(_reviewController.refreshCredentialStatus());
+      unawaited(_reviewController.loadFromAggregateStore(quietIfEmpty: true));
     }
   }
 
@@ -123,11 +146,23 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _onSessionChanged() {
-    final connected = _sessionController.connectedGuide != null;
-    if (_wasConnected && !connected) {
+    final guide = _sessionController.connectedGuide;
+    final connected = guide != null;
+    if (connected) {
+      _reviewController.setActiveProviderId(guide.id);
+      _reviewController.setHasStoredCredentials(true);
+    } else if (_wasConnected && !connected) {
       _reviewController.reset();
+      _reviewController.setHasStoredCredentials(false);
+      unawaited(_reviewController.refreshCredentialStatus());
     }
     _wasConnected = connected;
+  }
+
+  void _openConnectTab() {
+    setState(() {
+      _selectedIndex = 0;
+    });
   }
 
   void _openReviewTab() {
@@ -137,24 +172,6 @@ class _AppShellState extends State<AppShell> {
     if (!_reviewController.hasResults && _reviewController.canScan) {
       unawaited(_reviewController.scanInbox());
     }
-  }
-
-  void _openDebugAnalysisScreen() {
-    if (!kDebugMode) {
-      return;
-    }
-    unawaited(
-      Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(
-          builder: (_) => DebugAnalysisScreen(
-            aggregateStore: widget.aggregateStore,
-            analysisEngine: widget.analysisEngine,
-            activeProviderId: _sessionController.connectedGuide?.id,
-            scanMailbox: widget.scanMailbox,
-          ),
-        ),
-      ),
-    );
   }
 
   @override
@@ -176,6 +193,7 @@ class _AppShellState extends State<AppShell> {
         onOpenStillReceiving: widget.onOpenStillReceiving,
         onOpenDeletionGuide: widget.onOpenDeletionGuide,
         onProceedUnsubscribe: widget.onProceedUnsubscribe,
+        onOpenConnect: _openConnectTab,
       ),
       FinishScreen(
         guideRepository: widget.guideRepository,
@@ -185,19 +203,7 @@ class _AppShellState extends State<AppShell> {
     ];
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.appTitle),
-        actions: kDebugMode
-            ? <Widget>[
-                IconButton(
-                  key: const Key('debug_analysis_nav_button'),
-                  tooltip: 'Debug Scan Inspector',
-                  icon: const Icon(Icons.bug_report_outlined),
-                  onPressed: _openDebugAnalysisScreen,
-                ),
-              ]
-            : null,
-      ),
+      appBar: AppBar(title: Text(l10n.appTitle)),
       body: SafeArea(
         child: IndexedStack(index: _selectedIndex, children: screens),
       ),

@@ -632,5 +632,82 @@
   "reviewDeleteSenderTooltip": "Delete my account",
   "@reviewDeleteSenderTooltip": {
     "description": "Action label on sender card opening Step 7 deletion guide."
+  },
+  "reviewSenderStillReceivingLabel": "Still receiving",
+  "@reviewSenderStillReceivingLabel": {
+    "description": "Action label on sender card opening Step 6 still receiving tracking."
+  },
+  "reviewDeleteAccountPlaceholder": "Account-deletion guides arrive soon. Full step-by-step guides come in Step 7.",
+  "@reviewDeleteAccountPlaceholder": {
+    "description": "Placeholder message when tapping Delete my account before Step 7."
+  },
+  "reviewStillReceivingPlaceholder": "Still receiving tracking arrives in Step 6.",
+  "@reviewStillReceivingPlaceholder": {
+    "description": "Placeholder message when tapping Still receiving before Step 6."
+  },
+  "reviewScanCancelButton": "Cancel",
+  "@reviewScanCancelButton": {
+    "description": "Button cancelling an in-progress inbox header scan."
+  },
+  "reviewScanProgressLabel": "Scanned {fetched} of {total} messages",
+  "@reviewScanProgressLabel": {
+    "description": "Determinate progress label during IMAP header scanning.",
+    "placeholders": {
+      "fetched": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewScanProgressIndeterminate": "Scanned {fetched} messages…",
+  "@reviewScanProgressIndeterminate": {
+    "description": "Progress label during IMAP header scanning when total is unknown.",
+    "placeholders": {
+      "fetched": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewScanConnectPrompt": "Connect a mailbox on the Connect tab to enable scanning.",
+  "@reviewScanConnectPrompt": {
+    "description": "Helper text shown when Scan button is disabled due to missing credentials."
+  },
+  "reviewEmptyNoResultsTitle": "No subscriptions or mail found",
+  "@reviewEmptyNoResultsTitle": {
+    "description": "Friendly title when an inbox scan completes with zero senders."
+  },
+  "reviewEmptyNoResultsBody": "We scanned your recent inbox headers and didn't find any recurring senders or mailing lists yet.",
+  "@reviewEmptyNoResultsBody": {
+    "description": "Friendly explanation when an inbox scan completes with zero senders."
+  },
+  "reviewErrorOfflineTitle": "You appear to be offline",
+  "@reviewErrorOfflineTitle": {
+    "description": "Friendly title when scan fails due to network or timeout error."
+  },
+  "reviewErrorOfflineBody": "Check your Wi-Fi or cellular connection, then try scanning again.",
+  "@reviewErrorOfflineBody": {
+    "description": "Friendly body when scan fails due to network or timeout error."
+  },
+  "reviewErrorAuthFailedTitle": "App password expired or rejected",
+  "@reviewErrorAuthFailedTitle": {
+    "description": "Friendly title when provider rejects credentials during scan."
+  },
+  "reviewErrorAuthFailedBody": "Your mail provider rejected sign-in. Open the Connect tab to create a new app password and reconnect.",
+  "@reviewErrorAuthFailedBody": {
+    "description": "Friendly body when provider rejects credentials during scan."
+  },
+  "reviewReconnectButton": "Reconnect account",
+  "@reviewReconnectButton": {
+    "description": "Button returning to Connect tab when app password expired or was rejected."
+  },
+  "reviewScanCancelledNotice": "Scan cancelled. No changes were saved.",
+  "@reviewScanCancelledNotice": {
+    "description": "Friendly status notice after user cancels an in-progress scan."
+  },
+  "reviewRescanButton": "Scan again",
+  "@reviewRescanButton": {
+    "description": "Button label to re-run inbox header scan."
   }
 }

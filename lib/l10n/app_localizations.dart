@@ -171,6 +171,22 @@ abstract class AppLocalizations {
   String get reviewScanInboxButton;
   String get reviewViewSummaryButton;
   String get reviewDeleteSenderTooltip;
+  String get reviewSenderStillReceivingLabel;
+  String get reviewDeleteAccountPlaceholder;
+  String get reviewStillReceivingPlaceholder;
+  String get reviewScanCancelButton;
+  String reviewScanProgressLabel(int fetched, int total);
+  String reviewScanProgressIndeterminate(int fetched);
+  String get reviewScanConnectPrompt;
+  String get reviewEmptyNoResultsTitle;
+  String get reviewEmptyNoResultsBody;
+  String get reviewErrorOfflineTitle;
+  String get reviewErrorOfflineBody;
+  String get reviewErrorAuthFailedTitle;
+  String get reviewErrorAuthFailedBody;
+  String get reviewReconnectButton;
+  String get reviewScanCancelledNotice;
+  String get reviewRescanButton;
 }
 
 class _AppLocalizationsDelegate
