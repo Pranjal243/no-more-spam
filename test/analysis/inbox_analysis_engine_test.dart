@@ -73,6 +73,17 @@ void main() {
         decodeMimeEncodedHeader('=?UTF-8?B?%%%invalid%%%?='),
         '=?UTF-8?B?%%%invalid%%%?=',
       );
+
+      final embeddedEncoded = parseSenderIdentity(
+        '=?ISO-8859-1?Q?Caf=E9_Weekly?= <news@cafe-weekly.example>',
+        null,
+      );
+      expect(embeddedEncoded.displayName, 'Café Weekly');
+      expect(embeddedEncoded.address, 'news@cafe-weekly.example');
+      expect(embeddedEncoded.domain, 'cafe-weekly.example');
+
+      expect(normalizeListId('<unclosed.list.example'), isNull);
+      expect(normalizeListId('singlelabel'), isNull);
     });
 
     test('parses missing, multiple, malformed, and one-click List-Unsubscribe',
