@@ -135,7 +135,36 @@
   },
   "wizardInputEmailRequired": "Enter your email address before testing.",
   "@wizardInputEmailRequired": {
-    "description": "Validation error when email is empty or missing @."
+    "description": "Validation error when email is empty."
+  },
+  "wizardInputEmailInvalid": "Enter a valid email address (for example, name@example.com).",
+  "@wizardInputEmailInvalid": {
+    "description": "Validation error shown on entry when email format is invalid."
+  },
+  "wizardSigningInAs": "Signing in as {email}",
+  "@wizardSigningInAs": {
+    "description": "Read-only summary line above the password field showing the email being used.",
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "wizardEditEmailLabel": "Edit",
+  "@wizardEditEmailLabel": {
+    "description": "Link button label beside the read-only email line returning to the email field."
+  },
+  "wizardEmailDomainMismatchHint": "This doesn't look like {article} {providerName} address. Is that right?",
+  "@wizardEmailDomainMismatchHint": {
+    "description": "Gentle non-blocking hint when email domain does not match the selected provider.",
+    "placeholders": {
+      "article": {
+        "type": "String"
+      },
+      "providerName": {
+        "type": "String"
+      }
+    }
   },
   "wizardInputPasswordLabel": "App password",
   "@wizardInputPasswordLabel": {
@@ -202,11 +231,11 @@
   "@wizardGoToReviewLabel": {
     "description": "Button label taking user to Review tab after connecting."
   },
-  "errorAuthFailedGeneral": "Sign-in was rejected. Make sure you pasted a newly generated app password (not your main account password) and that two-factor authentication is enabled.",
+  "errorAuthFailedGeneral": "Sign-in was rejected. Check that the email address is spelled correctly, that you pasted the newly generated app password (not your main account password), and that 2-Step Verification is on.",
   "@errorAuthFailedGeneral": {
     "description": "Friendly auth failure message for Gmail/Yahoo/other providers."
   },
-  "errorAuthFailedIcloud": "Apple rejected sign-in after trying both your iCloud username and full address. Check that two-factor authentication is on and that your app-specific password keeps its dashes.",
+  "errorAuthFailedIcloud": "Apple rejected sign-in after trying both your iCloud username and full address. Check that your email address is spelled correctly, two-factor authentication is on, and your app-specific password keeps its dashes.",
   "@errorAuthFailedIcloud": {
     "description": "Friendly auth failure message tailored for iCloud."
   },

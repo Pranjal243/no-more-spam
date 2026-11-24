@@ -437,7 +437,9 @@ void main() {
       await pumpErrorScenario(
         gmail,
         const AuthFailed(serverMessage: '[AUTHENTICATIONFAILED]'),
-        'Sign-in was rejected',
+        'Sign-in was rejected. Check that the email address is spelled '
+        'correctly, that you pasted the newly generated app password (not your '
+        'main account password), and that 2-Step Verification is on.',
       );
       await pumpErrorScenario(
         icloud,
@@ -468,6 +470,229 @@ void main() {
         gmail,
         const ProviderConnectionException('No host'),
         'Missing mail server configuration',
+      );
+    });
+
+    testWidgets(
+        'shows read-only Signing in as line on final step and Edit opens '
+        'and focuses email field', (tester) async {
+      final progressStore = InMemoryWizardProgressStore();
+      final linkOpener = _RecordingLinkOpener();
+      final connectionTester = _FakeConnectionTester();
+
+      await tester.pumpWidget(
+        buildApp(
+          progressStore: progressStore,
+          linkOpener: linkOpener,
+          connectionTester: connectionTester,
+        ),
+      );
+      await pumpUntilLoaded(tester);
+
+      await tester.enterText(
+        find.byKey(const Key('provider_email_field')),
+        'name@gmail.com',
+      );
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.byKey(const Key('start_setup_button')));
+      await tester.tap(find.byKey(const Key('start_setup_button')));
+      await tester.pumpAndSettle();
+
+      // Walk to the final step (Gmail has 4 steps).
+      for (var i = 0; i < 3; i++) {
+        await tester.tap(find.byKey(const Key('wizard_done_next_button')));
+        await tester.pumpAndSettle();
+      }
+
+      expect(
+        find.byKey(const Key('wizard_signing_in_as_row')),
+        findsOneWidget,
+      );
+      expect(find.text('Signing in as name@gmail.com'), findsOneWidget);
+      expect(find.byKey(const Key('wizard_input_email_field')), findsNothing);
+
+      final signingAsOffset = tester.getTopLeft(
+        find.byKey(const Key('wizard_signing_in_as_row')),
+      );
+      final passwordOffset = tester.getTopLeft(
+        find.byKey(const Key('wizard_input_password_field')),
+      );
+      expect(signingAsOffset.dy, lessThan(passwordOffset.dy));
+
+      await tester.tap(find.byKey(const Key('wizard_edit_email_button')));
+      await tester.pumpAndSettle();
+
+      final emailFieldFinder = find.byKey(
+        const Key('wizard_input_email_field'),
+      );
+      expect(emailFieldFinder, findsOneWidget);
+      final emailField = tester.widget<TextField>(emailFieldFinder);
+      expect(emailField.controller!.text, 'name@gmail.com');
+      expect(emailField.focusNode!.hasFocus, isTrue);
+
+      await tester.enterText(emailFieldFinder, 'fixed@gmail.com');
+      await tester.enterText(
+        find.byKey(const Key('wizard_input_password_field')),
+        'abcd efgh ijkl mnop',
+      );
+      await tester.ensureVisible(
+        find.byKey(const Key('wizard_test_connection_button')),
+      );
+      await tester.tap(find.byKey(const Key('wizard_test_connection_button')));
+      await tester.pumpAndSettle();
+
+      expect(connectionTester.lastEmail, 'fixed@gmail.com');
+      expect(find.byKey(const Key('wizard_success_banner')), findsOneWidget);
+    });
+
+    testWidgets(
+        'validates email format on entry and shows non-blocking provider '
+        'domain mismatch hint', (tester) async {
+      final progressStore = InMemoryWizardProgressStore();
+      final linkOpener = _RecordingLinkOpener();
+      final connectionTester = _FakeConnectionTester();
+
+      await tester.pumpWidget(
+        buildApp(
+          progressStore: progressStore,
+          linkOpener: linkOpener,
+          connectionTester: connectionTester,
+        ),
+      );
+      await pumpUntilLoaded(tester);
+
+      // Invalid format shows inline error on entry without crashing.
+      await tester.enterText(
+        find.byKey(const Key('provider_email_field')),
+        'not-an-email',
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Enter a valid email address (for example, name@example.com).',
+        ),
+        findsOneWidget,
+      );
+
+      // Mismatched domain against chosen provider shows gentle hint on Connect.
+      await tester.enterText(
+        find.byKey(const Key('provider_email_field')),
+        'person@yahoo.com',
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const Key('provider_tile_gmail_imap')),
+      );
+      await tester.tap(find.byKey(const Key('provider_tile_gmail_imap')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('provider_email_domain_hint')),
+        findsOneWidget,
+      );
+      expect(
+        find.text('This doesn\'t look like a Gmail address. Is that right?'),
+        findsOneWidget,
+      );
+
+      // Does not block starting the Gmail guide.
+      await tester.ensureVisible(find.byKey(const Key('start_setup_button')));
+      await tester.tap(find.byKey(const Key('start_setup_button')));
+      await tester.pumpAndSettle();
+
+      for (var i = 0; i < 3; i++) {
+        await tester.tap(find.byKey(const Key('wizard_done_next_button')));
+        await tester.pumpAndSettle();
+      }
+
+      // Mismatch hint also shows on the final step and allows editing/testing.
+      expect(find.text('Signing in as person@yahoo.com'), findsOneWidget);
+      expect(find.byKey(const Key('wizard_email_domain_hint')), findsOneWidget);
+      expect(
+        find.text('This doesn\'t look like a Gmail address. Is that right?'),
+        findsOneWidget,
+      );
+
+      // Editing email to malformed text validates on entry on the final step.
+      await tester.tap(find.byKey(const Key('wizard_edit_email_button')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('wizard_input_email_field')),
+        'person@gmail',
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Enter a valid email address (for example, name@example.com).',
+        ),
+        findsOneWidget,
+      );
+
+      // Entering valid custom domain keeps gentle hint but does not block.
+      await tester.enterText(
+        find.byKey(const Key('wizard_input_email_field')),
+        'person@company.com',
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('This doesn\'t look like a Gmail address. Is that right?'),
+        findsOneWidget,
+      );
+      await tester.enterText(
+        find.byKey(const Key('wizard_input_password_field')),
+        'abcd-efgh-ijkl-mnop',
+      );
+      await tester.ensureVisible(
+        find.byKey(const Key('wizard_test_connection_button')),
+      );
+      await tester.tap(find.byKey(const Key('wizard_test_connection_button')));
+      await tester.pumpAndSettle();
+
+      expect(connectionTester.lastEmail, 'person@company.com');
+      expect(find.byKey(const Key('wizard_success_banner')), findsOneWidget);
+    });
+
+    testWidgets(
+        'shows exact AuthFailed guidance checking email spelling, new app '
+        'password, and 2-Step Verification', (tester) async {
+      final progressStore = InMemoryWizardProgressStore(
+        initial: const WizardProgress(guideId: 'gmail_imap', stepIndex: 3),
+      );
+      final connectionTester = _FakeConnectionTester();
+      connectionTester.errorToThrow = const AuthFailed(
+        serverMessage: '[AUTHENTICATIONFAILED]',
+      );
+
+      await tester.pumpWidget(
+        buildApp(
+          progressStore: progressStore,
+          linkOpener: _RecordingLinkOpener(),
+          connectionTester: connectionTester,
+        ),
+      );
+      await pumpUntilLoaded(tester);
+
+      await tester.enterText(
+        find.byKey(const Key('wizard_input_email_field')),
+        'typo@gmail.com',
+      );
+      await tester.enterText(
+        find.byKey(const Key('wizard_input_password_field')),
+        'wrong-pass',
+      );
+      await tester.ensureVisible(
+        find.byKey(const Key('wizard_test_connection_button')),
+      );
+      await tester.tap(find.byKey(const Key('wizard_test_connection_button')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'Sign-in was rejected. Check that the email address is spelled '
+          'correctly, that you pasted the newly generated app password (not '
+          'your main account password), and that 2-Step Verification is on.',
+        ),
+        findsOneWidget,
       );
     });
 

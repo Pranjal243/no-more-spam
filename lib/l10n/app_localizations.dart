@@ -274,11 +274,35 @@ abstract class AppLocalizations {
   /// **'you@example.com'**
   String get wizardInputEmailHint;
 
-  /// Validation error when email is empty or missing @.
+  /// Validation error when email is empty.
   ///
   /// In en, this message translates to:
   /// **'Enter your email address before testing.'**
   String get wizardInputEmailRequired;
+
+  /// Validation error shown on entry when email format is invalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid email address (for example, name@example.com).'**
+  String get wizardInputEmailInvalid;
+
+  /// Read-only summary line above the password field showing the email being used.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing in as {email}'**
+  String wizardSigningInAs(String email);
+
+  /// Link button label beside the read-only email line returning to the email field.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get wizardEditEmailLabel;
+
+  /// Gentle non-blocking hint when email domain does not match the selected provider.
+  ///
+  /// In en, this message translates to:
+  /// **'This doesn\'t look like {article} {providerName} address. Is that right?'**
+  String wizardEmailDomainMismatchHint(String article, String providerName);
 
   /// App password field label on final wizard input step.
   ///
@@ -373,13 +397,13 @@ abstract class AppLocalizations {
   /// Friendly auth failure message for Gmail/Yahoo/other providers.
   ///
   /// In en, this message translates to:
-  /// **'Sign-in was rejected. Make sure you pasted a newly generated app password (not your main account password) and that two-factor authentication is enabled.'**
+  /// **'Sign-in was rejected. Check that the email address is spelled correctly, that you pasted the newly generated app password (not your main account password), and that 2-Step Verification is on.'**
   String get errorAuthFailedGeneral;
 
   /// Friendly auth failure message tailored for iCloud.
   ///
   /// In en, this message translates to:
-  /// **'Apple rejected sign-in after trying both your iCloud username and full address. Check that two-factor authentication is on and that your app-specific password keeps its dashes.'**
+  /// **'Apple rejected sign-in after trying both your iCloud username and full address. Check that your email address is spelled correctly, two-factor authentication is on, and your app-specific password keeps its dashes.'**
   String get errorAuthFailedIcloud;
 
   /// Friendly network error message.

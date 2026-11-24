@@ -134,6 +134,31 @@ class _ProviderTilesScreenState extends State<ProviderTilesScreen> {
     final matchedGuide = _autoDetectedProviderId == null
         ? null
         : widget.catalog.byId(_autoDetectedProviderId!);
+    final trimmedEmail = _emailController.text.trim();
+    final hasEmail = trimmedEmail.isNotEmpty;
+    final emailFormatValid =
+        !hasEmail || ProviderDomainMatcher.isValidEmailFormat(trimmedEmail);
+    final String? emailErrorText;
+    if (!emailFormatValid) {
+      emailErrorText = l10n.wizardInputEmailInvalid;
+    } else {
+      emailErrorText = null;
+    }
+    final showDomainMismatchHint = hasEmail &&
+        emailFormatValid &&
+        selectedGuide != null &&
+        !ProviderDomainMatcher.matchesGuideDomains(
+          trimmedEmail,
+          selectedGuide,
+        );
+    final String? matchedHelper;
+    if (!showDomainMismatchHint && emailFormatValid && matchedGuide != null) {
+      matchedHelper = l10n.connectMatchedProviderHint(
+        matchedGuide.displayName,
+      );
+    } else {
+      matchedHelper = null;
+    }
 
     return Center(
       child: ConstrainedBox(
@@ -187,13 +212,52 @@ class _ProviderTilesScreenState extends State<ProviderTilesScreen> {
                   hintText: l10n.connectEmailHint,
                   border: const OutlineInputBorder(),
                   prefixIcon: const Icon(Icons.email_outlined),
-                  helperText: matchedGuide == null
-                      ? null
-                      : l10n.connectMatchedProviderHint(
-                          matchedGuide.displayName,
-                        ),
+                  errorText: emailErrorText,
+                  errorMaxLines: 2,
+                  helperText: matchedHelper,
                 ),
               ),
+              if (showDomainMismatchHint) ...<Widget>[
+                const SizedBox(height: 8),
+                Semantics(
+                  liveRegion: true,
+                  child: Container(
+                    key: const Key('provider_email_domain_hint'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.secondaryContainer,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Icon(
+                          Icons.info_outline,
+                          size: 18,
+                          color: colors.onSecondaryContainer,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            l10n.wizardEmailDomainMismatchHint(
+                              ProviderDomainMatcher.indefiniteArticleFor(
+                                selectedGuide.displayName,
+                              ),
+                              selectedGuide.displayName,
+                            ),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colors.onSecondaryContainer,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
               for (final guide in widget.catalog.providers) ...<Widget>[
                 _ProviderTileCard(

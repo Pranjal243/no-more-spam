@@ -115,6 +115,23 @@ class AppLocalizationsEn extends AppLocalizations {
       'Enter your email address before testing.';
 
   @override
+  String get wizardInputEmailInvalid =>
+      'Enter a valid email address (for example, name@example.com).';
+
+  @override
+  String wizardSigningInAs(String email) {
+    return 'Signing in as $email';
+  }
+
+  @override
+  String get wizardEditEmailLabel => 'Edit';
+
+  @override
+  String wizardEmailDomainMismatchHint(String article, String providerName) {
+    return 'This doesn\'t look like $article $providerName address. Is that right?';
+  }
+
+  @override
   String get wizardInputPasswordLabel => 'App password';
 
   @override
@@ -167,11 +184,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorAuthFailedGeneral =>
-      'Sign-in was rejected. Make sure you pasted a newly generated app password (not your main account password) and that two-factor authentication is enabled.';
+      'Sign-in was rejected. Check that the email address is spelled correctly, that you pasted the newly generated app password (not your main account password), and that 2-Step Verification is on.';
 
   @override
   String get errorAuthFailedIcloud =>
-      'Apple rejected sign-in after trying both your iCloud username and full address. Check that two-factor authentication is on and that your app-specific password keeps its dashes.';
+      'Apple rejected sign-in after trying both your iCloud username and full address. Check that your email address is spelled correctly, two-factor authentication is on, and your app-specific password keeps its dashes.';
 
   @override
   String errorNetwork(String host) {

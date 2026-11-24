@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../analysis/analysis_models.dart';
@@ -14,6 +15,7 @@ import '../../onboarding/onboarding_session.dart';
 import '../../onboarding/wizard_progress_store.dart';
 import '../review/review_dashboard_controller.dart';
 import '../screens/connect_screen.dart';
+import '../screens/debug_analysis_screen.dart';
 import '../screens/finish_screen.dart';
 import '../screens/review_screen.dart';
 
@@ -137,6 +139,24 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
+  void _openDebugAnalysisScreen() {
+    if (!kDebugMode) {
+      return;
+    }
+    unawaited(
+      Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => DebugAnalysisScreen(
+            aggregateStore: widget.aggregateStore,
+            analysisEngine: widget.analysisEngine,
+            activeProviderId: _sessionController.connectedGuide?.id,
+            scanMailbox: widget.scanMailbox,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -165,7 +185,19 @@ class _AppShellState extends State<AppShell> {
     ];
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.appTitle)),
+      appBar: AppBar(
+        title: Text(l10n.appTitle),
+        actions: kDebugMode
+            ? <Widget>[
+                IconButton(
+                  key: const Key('debug_analysis_nav_button'),
+                  tooltip: 'Debug Scan Inspector',
+                  icon: const Icon(Icons.bug_report_outlined),
+                  onPressed: _openDebugAnalysisScreen,
+                ),
+              ]
+            : null,
+      ),
       body: SafeArea(
         child: IndexedStack(index: _selectedIndex, children: screens),
       ),

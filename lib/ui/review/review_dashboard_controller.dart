@@ -85,13 +85,11 @@ final class ReviewDashboardController extends ChangeNotifier {
   SenderSortOption _sortOption = SenderSortOption.noisiest;
   String? _errorMessage;
 
-  final Map<String, SenderSelectionState> _selections =
-      <String, SenderSelectionState>{};
+  final Map<String, SenderSelectionState> _selections = {};
 
   bool _cacheValid = false;
-  List<SenderAnalysis> _cachedFiltered = const <SenderAnalysis>[];
-  Map<SenderCategory, int> _cachedCategoryCounts =
-      const <SenderCategory, int>{};
+  List<SenderAnalysis> _cachedFiltered = const [];
+  Map<SenderCategory, int> _cachedCategoryCounts = const {};
 
   /// Active stage in the Review tab flow.
   ReviewFlowStage get stage => _stage;
@@ -131,8 +129,9 @@ final class ReviewDashboardController extends ChangeNotifier {
   int get subscriptionsFound {
     var count = 0;
     for (final sender in senders) {
-      if (sender.unsubscribeMethod != UnsubscribeMethod.none ||
-          _isSubscriptionCategory(sender.effectiveCategory)) {
+      final hasUnsub = sender.unsubscribeMethod != UnsubscribeMethod.none;
+      final isSubCat = _isSubscriptionCategory(sender.effectiveCategory);
+      if (hasUnsub || isSubCat) {
         count++;
       }
     }
@@ -152,7 +151,9 @@ final class ReviewDashboardController extends ChangeNotifier {
   int get noiseScore => _result?.noiseScore ?? 0;
 
   /// Qualitative Noise Score band.
-  InboxNoiseLevel get noiseLevel => _result?.noiseLevel ?? InboxNoiseLevel.calm;
+  InboxNoiseLevel get noiseLevel {
+    return _result?.noiseLevel ?? InboxNoiseLevel.calm;
+  }
 
   /// Top 5 noisiest senders shown on the free Scan Summary screen.
   List<SenderAnalysis> get topFiveSenders {
@@ -191,8 +192,9 @@ final class ReviewDashboardController extends ChangeNotifier {
   }
 
   /// Selection state for [senderKey].
-  SenderSelectionState selectionFor(String senderKey) =>
-      _selections[senderKey] ?? SenderSelectionState.undecided;
+  SenderSelectionState selectionFor(String senderKey) {
+    return _selections[senderKey] ?? SenderSelectionState.undecided;
+  }
 
   /// Number of kept favourites in [category] (`null` counts across all).
   int keptCountForCategory(SenderCategory? category) {
@@ -259,10 +261,10 @@ final class ReviewDashboardController extends ChangeNotifier {
     _invalidateCache();
     if (analysisResult.senders.isEmpty) {
       _stage = ReviewFlowStage.empty;
+    } else if (isFirstScan) {
+      _stage = ReviewFlowStage.summary;
     } else {
-      _stage = isFirstScan
-          ? ReviewFlowStage.summary
-          : ReviewFlowStage.dashboard;
+      _stage = ReviewFlowStage.dashboard;
     }
     notifyListeners();
   }
@@ -371,18 +373,22 @@ final class ReviewDashboardController extends ChangeNotifier {
 
   /// Toggles favourite Keep status for [senderKey].
   void toggleKeep(String senderKey) {
-    final next = selectionFor(senderKey) == SenderSelectionState.keep
-        ? SenderSelectionState.undecided
-        : SenderSelectionState.keep;
-    setSenderSelection(senderKey, next);
+    final current = selectionFor(senderKey);
+    if (current == SenderSelectionState.keep) {
+      setSenderSelection(senderKey, SenderSelectionState.undecided);
+    } else {
+      setSenderSelection(senderKey, SenderSelectionState.keep);
+    }
   }
 
   /// Toggles Unsubscribe selection status for [senderKey].
   void toggleUnsubscribe(String senderKey) {
-    final next = selectionFor(senderKey) == SenderSelectionState.unsubscribe
-        ? SenderSelectionState.undecided
-        : SenderSelectionState.unsubscribe;
-    setSenderSelection(senderKey, next);
+    final current = selectionFor(senderKey);
+    if (current == SenderSelectionState.unsubscribe) {
+      setSenderSelection(senderKey, SenderSelectionState.undecided);
+    } else {
+      setSenderSelection(senderKey, SenderSelectionState.unsubscribe);
+    }
   }
 
   /// Marks every non-kept sender in [category] (or [selectedCategory] / all
@@ -588,11 +594,18 @@ final class ReviewDashboardController extends ChangeNotifier {
   }
 
   static bool _isSubscriptionCategory(SenderCategory category) {
-    return category == SenderCategory.newsletters ||
-        category == SenderCategory.promotions ||
-        category == SenderCategory.social ||
-        category == SenderCategory.jobAlerts ||
-        category == SenderCategory.productUpdates ||
-        category == SenderCategory.forums;
+    switch (category) {
+      case SenderCategory.newsletters:
+      case SenderCategory.promotions:
+      case SenderCategory.social:
+      case SenderCategory.jobAlerts:
+      case SenderCategory.productUpdates:
+      case SenderCategory.forums:
+        return true;
+      case SenderCategory.finance:
+      case SenderCategory.travel:
+      case SenderCategory.other:
+        return false;
+    }
   }
 }

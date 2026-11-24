@@ -256,9 +256,8 @@ class _SummaryMetricCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final semanticSummary = badgeText == null
-        ? '$label: $value'
-        : '$label: $value, $badgeText';
+    final suffix = badgeText == null ? '' : ', $badgeText';
+    final semanticSummary = '$label: $value$suffix';
 
     return Semantics(
       container: true,
@@ -301,7 +300,7 @@ class _SummaryMetricCard extends StatelessWidget {
                       color: scheme.onSurface,
                     ),
                   ),
-                  if (badgeText != null)
+                  if (badgeText != null) ...<Widget>[
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
@@ -319,6 +318,7 @@ class _SummaryMetricCard extends StatelessWidget {
                         ),
                       ),
                     ),
+                  ],
                 ],
               ),
             ],
@@ -351,8 +351,8 @@ class _TopSenderSummaryRow extends StatelessWidget {
 
     final volumeText = l10n.reviewSenderVolume(sender.messageCount);
     final rateText = l10n.reviewSenderFrequency(rate);
-    final semanticsText =
-        '#$rank $title, $volumeText, $rateText, $category, $unsub';
+    final prefix = '#$rank $title, $volumeText, $rateText';
+    final semanticsText = '$prefix, $category, $unsub';
 
     return Semantics(
       container: true,
