@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -277,20 +278,30 @@ final class _NoOpLinkOpener implements LinkOpener {
 }
 
 final class _FakeCredentialStore implements CredentialStore {
-  @override
-  Future<void> clearAll() async {}
+  final Map<String, ProviderCredentials> _items =
+      <String, ProviderCredentials>{};
 
   @override
-  Future<void> delete(String providerId) async {}
+  Future<void> clearAll() async {
+    _items.clear();
+  }
 
   @override
-  Future<ProviderCredentials?> read(String providerId) async => null;
+  Future<void> delete(String providerId) async {
+    _items.remove(providerId);
+  }
+
+  @override
+  Future<ProviderCredentials?> read(String providerId) async =>
+      _items[providerId];
 
   @override
   Future<void> write(
     String providerId,
     ProviderCredentials credentials,
-  ) async {}
+  ) async {
+    _items[providerId] = credentials;
+  }
 }
 
 Widget _wrapScreen(
@@ -532,7 +543,7 @@ void main() {
 
       expect(controller.stage, ReviewFlowStage.dashboard);
       expect(find.text('Review Senders'), findsOneWidget);
-      expect(find.text('Still receiving'), findsOneWidget);
+      expect(find.text('Still receiving'), findsWidgets);
       expect(find.text('Delete my account'), findsWidgets);
     });
 
@@ -892,6 +903,196 @@ void main() {
       } finally {
         semantics.dispose();
       }
+    });
+
+    testWidgets('shows Step 6 and Step 7 placeholders on sender cards', (
+      tester,
+    ) async {
+      final controller = ReviewDashboardController(
+        initialResult: _sampleResult(),
+        initialStage: ReviewFlowStage.dashboard,
+      );
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        _wrapScreen(ReviewScreen(controller: controller)),
+      );
+      await tester.pumpAndSettle();
+
+      final stillBtn = find.byKey(
+        const Key('sender_still_receiving_btn_domain:chase.example'),
+      );
+      await tester.ensureVisible(stillBtn);
+      await tester.tap(stillBtn);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Still receiving tracking arrives in Step 6.'),
+        findsOneWidget,
+      );
+
+      final deleteBtn = find.byKey(
+        const Key('sender_delete_btn_domain:chase.example'),
+      );
+      await tester.ensureVisible(deleteBtn);
+      await tester.tap(deleteBtn);
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Account-deletion guides arrive soon'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('enables Scan only when credentials are stored', (
+      tester,
+    ) async {
+      final credStore = _FakeCredentialStore();
+      final controller = ReviewDashboardController(
+        credentialStore: credStore,
+        analysisEngine: const InboxAnalysisEngine(useIsolate: false),
+        scanMailbox: () async => _sampleHeaders(),
+      );
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        _wrapScreen(ReviewScreen(controller: controller)),
+      );
+      await tester.pumpAndSettle();
+
+      final scanBtn = find.byKey(const Key('review_scan_inbox_button'));
+      expect(scanBtn, findsOneWidget);
+      expect(tester.widget<FilledButton>(scanBtn).onPressed, isNull);
+      expect(
+        find.byKey(const Key('review_scan_connect_prompt')),
+        findsOneWidget,
+      );
+
+      await credStore.write(
+        'gmail_imap',
+        const ProviderCredentials(
+          email: 'user@gmail.com',
+          secret: 'abcd-efgh-ijkl-mnop',
+          host: 'imap.gmail.com',
+        ),
+      );
+      await controller.refreshCredentialStatus();
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<FilledButton>(scanBtn).onPressed, isNotNull);
+      expect(
+        find.byKey(const Key('review_scan_connect_prompt')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('shows scan progress indicator and supports Cancel', (
+      tester,
+    ) async {
+      final completer = Completer<List<MessageHeader>>();
+      final controller = ReviewDashboardController(
+        analysisEngine: const InboxAnalysisEngine(useIsolate: false),
+        scanMailboxProgress: (token, onProgress) {
+          onProgress(
+            const HeaderSyncProgress(
+              folder: 'INBOX',
+              fetchedCount: 25,
+              totalEstimated: 100,
+            ),
+          );
+          return completer.future;
+        },
+      );
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        _wrapScreen(ReviewScreen(controller: controller)),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('review_scan_inbox_button')));
+      await tester.pump();
+
+      expect(
+        find.byKey(const Key('review_scan_progress_indicator')),
+        findsOneWidget,
+      );
+      expect(find.text('Scanned 25 of 100 messages'), findsOneWidget);
+
+      final cancelBtn = find.byKey(const Key('review_scan_cancel_button'));
+      expect(cancelBtn, findsOneWidget);
+      await tester.tap(cancelBtn);
+      await tester.pumpAndSettle();
+
+      expect(controller.stage, ReviewFlowStage.empty);
+      expect(
+        find.byKey(const Key('review_scan_cancelled_notice')),
+        findsOneWidget,
+      );
+      if (!completer.isCompleted) {
+        completer.complete(const <MessageHeader>[]);
+      }
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets(
+        'shows friendly no-results, offline, and expired password states', (
+      tester,
+    ) async {
+      var mode = 'empty';
+      var reconnectTapped = 0;
+
+      final controller = ReviewDashboardController(
+        analysisEngine: const InboxAnalysisEngine(useIsolate: false),
+        scanMailbox: () async {
+          if (mode == 'offline') {
+            throw const NetworkError('Socket closed');
+          }
+          if (mode == 'auth') {
+            throw const AuthFailed(serverMessage: '[AUTHENTICATIONFAILED]');
+          }
+          return const <MessageHeader>[];
+        },
+      );
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        _wrapScreen(
+          ReviewScreen(
+            controller: controller,
+            onOpenConnect: () {
+              reconnectTapped += 1;
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. No results state.
+      await tester.tap(find.byKey(const Key('review_scan_inbox_button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('review_empty_no_results')), findsOneWidget);
+      expect(find.text('No subscriptions or mail found'), findsOneWidget);
+
+      // 2. Offline state.
+      mode = 'offline';
+      await tester.tap(find.byKey(const Key('review_scan_inbox_button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('review_error_offline')), findsOneWidget);
+      expect(find.text('You appear to be offline'), findsOneWidget);
+
+      // 3. Expired / rejected app password state with Reconnect action.
+      mode = 'auth';
+      await tester.tap(find.byKey(const Key('review_scan_inbox_button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('review_error_auth_failed')), findsOneWidget);
+      expect(
+        find.text('App password expired or rejected'),
+        findsOneWidget,
+      );
+      final reconnectBtn = find.byKey(const Key('review_reconnect_button'));
+      await tester.ensureVisible(reconnectBtn);
+      await tester.tap(reconnectBtn);
+      await tester.pumpAndSettle();
+      expect(reconnectTapped, 1);
     });
   });
 }

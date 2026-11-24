@@ -1,11 +1,40 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../../analysis/analysis_models.dart';
 import '../../analysis/inbox_analysis_engine.dart';
 import '../../analysis/sender_category.dart';
+import '../../core/errors/app_exception.dart';
 import '../../core/models/message_header.dart';
+import '../../core/models/provider_credentials.dart';
+import '../../core/models/sync_state.dart';
 import '../../core/models/unsubscribe_method.dart';
 import '../../data/local_sync_state_store.dart';
+import '../../data/secure_credential_store.dart';
+import '../../data/sync_state_repository.dart';
+import '../../providers/email_provider.dart';
+import '../../providers/imap/cancellation_token.dart';
+import '../../providers/imap/imap_config.dart';
+import '../../providers/imap/imap_reader_service.dart';
+import '../../providers/provider_preset.dart';
+
+/// Callback fetching mailbox headers with cancellation and progress hooks.
+typedef ScanMailboxWithProgress = Future<List<MessageHeader>> Function(
+  CancellationToken cancellationToken,
+  void Function(HeaderSyncProgress progress) onProgress,
+);
+
+typedef _ResolvedStores = ({
+  SenderAggregateStore? aggregateStore,
+  SyncStateRepository? syncStateRepository,
+});
+
+typedef _StoredCred = ({
+  String providerId,
+  ProviderCredentials credentials,
+});
 
 /// Current visual stage displayed on the Review tab.
 enum ReviewFlowStage {
@@ -20,6 +49,27 @@ enum ReviewFlowStage {
 
   /// Interactive categorized sender review dashboard.
   dashboard,
+}
+
+/// Specific empty or recovery reason surfaced by [ReviewDashboardController].
+enum ReviewScanIssue {
+  /// Initial idle state before any scan has run.
+  none,
+
+  /// Mailbox scan completed with zero senders or messages found.
+  noResults,
+
+  /// Mailbox scan failed because the device is offline or timed out.
+  offline,
+
+  /// Mail provider rejected stored credentials (for example expired password).
+  authFailed,
+
+  /// User cancelled the active scan before completion.
+  cancelled,
+
+  /// Unexpected connection, TLS, or server error.
+  otherError,
 }
 
 /// Sort orders supported by [ReviewDashboardController].
@@ -59,11 +109,25 @@ final class ReviewDashboardController extends ChangeNotifier {
     InboxAnalysisResult? initialResult,
     ReviewFlowStage? initialStage,
     SenderAggregateStore? aggregateStore,
+    SyncStateRepository? syncStateRepository,
+    CredentialStore? credentialStore,
+    ImapClientFactory? clientFactory,
     InboxAnalysisEngine analysisEngine = const InboxAnalysisEngine(),
+    String? activeProviderId,
+    bool? initialHasCredentials,
     Future<List<MessageHeader>> Function()? scanMailbox,
+    ScanMailboxWithProgress? scanMailboxProgress,
   })  : _aggregateStore = aggregateStore,
+        _syncStateRepository = syncStateRepository,
+        _credentialStore = credentialStore,
+        _clientFactory = clientFactory,
         _analysisEngine = analysisEngine,
+        _activeProviderId = activeProviderId,
         _scanMailbox = scanMailbox,
+        _scanMailboxProgress = scanMailboxProgress,
+        _hasStoredCredentials = initialHasCredentials ??
+            (credentialStore == null &&
+                (scanMailbox != null || scanMailboxProgress != null)),
         _result = initialResult,
         _stage = initialStage ?? _defaultStageFor(initialResult);
 
@@ -75,8 +139,12 @@ final class ReviewDashboardController extends ChangeNotifier {
   }
 
   final SenderAggregateStore? _aggregateStore;
+  final SyncStateRepository? _syncStateRepository;
+  final CredentialStore? _credentialStore;
+  final ImapClientFactory? _clientFactory;
   final InboxAnalysisEngine _analysisEngine;
   final Future<List<MessageHeader>> Function()? _scanMailbox;
+  final ScanMailboxWithProgress? _scanMailboxProgress;
 
   ReviewFlowStage _stage;
   InboxAnalysisResult? _result;
@@ -84,6 +152,12 @@ final class ReviewDashboardController extends ChangeNotifier {
   String _searchQuery = '';
   SenderSortOption _sortOption = SenderSortOption.noisiest;
   String? _errorMessage;
+  String? _activeProviderId;
+  bool _hasStoredCredentials;
+  HeaderSyncProgress? _scanProgress;
+  ReviewScanIssue _scanIssue = ReviewScanIssue.none;
+  CancellationToken? _activeCancellationToken;
+  int _scanRunId = 0;
 
   final Map<String, SenderSelectionState> _selections = {};
 
@@ -109,8 +183,21 @@ final class ReviewDashboardController extends ChangeNotifier {
   /// Non-sensitive status error message if a local scan or load failed.
   String? get errorMessage => _errorMessage;
 
-  /// Whether a scan callback is wired to run on demand.
-  bool get canScan => _scanMailbox != null;
+  /// Specific outcome or error category for empty/banner recovery UI.
+  ReviewScanIssue get scanIssue => _scanIssue;
+
+  /// Live header synchronization progress while scanning, if available.
+  HeaderSyncProgress? get scanProgress => _scanProgress;
+
+  /// Whether stored mailbox credentials are available to permit scanning.
+  bool get hasStoredCredentials => _hasStoredCredentials;
+
+  /// Whether a scan is currently running and can be cancelled by the user.
+  bool get canCancelScan =>
+      _stage == ReviewFlowStage.loading && _activeCancellationToken != null;
+
+  /// Whether a scan callback or IMAP credential store can run on demand.
+  bool get canScan => _hasStoredCredentials;
 
   /// Whether any analyzed senders are currently loaded.
   bool get hasResults => _result != null && _result!.senders.isNotEmpty;
@@ -224,6 +311,40 @@ final class ReviewDashboardController extends ChangeNotifier {
     return count;
   }
 
+  /// Updates the active connected provider hint used to resolve credentials.
+  void setActiveProviderId(String? providerId) {
+    _activeProviderId = providerId;
+  }
+
+  /// Explicitly updates stored-credential availability (for session changes).
+  void setHasStoredCredentials(bool value) {
+    if (_hasStoredCredentials == value) {
+      return;
+    }
+    _hasStoredCredentials = value;
+    notifyListeners();
+  }
+
+  /// Checks [CredentialStore] to refresh whether scanning is permitted.
+  Future<bool> refreshCredentialStatus() async {
+    final store = _credentialStore;
+    if (store == null) {
+      return _hasStoredCredentials;
+    }
+    var found = false;
+    try {
+      final matched = await _findStoredCredential(store);
+      found = matched != null;
+    } on Object catch (_) {
+      found = false;
+    }
+    if (_hasStoredCredentials != found) {
+      _hasStoredCredentials = found;
+      notifyListeners();
+    }
+    return found;
+  }
+
   /// Moves from the free Scan Summary screen to the Review dashboard.
   void openDashboard() {
     if (!hasResults) {
@@ -246,6 +367,7 @@ final class ReviewDashboardController extends ChangeNotifier {
   /// Switches to loading skeleton state prior to an async scan.
   void beginLoading() {
     _errorMessage = null;
+    _scanIssue = ReviewScanIssue.none;
     _stage = ReviewFlowStage.loading;
     notifyListeners();
   }
@@ -257,63 +379,314 @@ final class ReviewDashboardController extends ChangeNotifier {
   }) {
     _result = analysisResult;
     _errorMessage = null;
+    _scanProgress = null;
     _pruneSelections();
     _invalidateCache();
     if (analysisResult.senders.isEmpty) {
+      _scanIssue = ReviewScanIssue.noResults;
       _stage = ReviewFlowStage.empty;
-    } else if (isFirstScan) {
-      _stage = ReviewFlowStage.summary;
     } else {
-      _stage = ReviewFlowStage.dashboard;
+      _scanIssue = ReviewScanIssue.none;
+      _stage =
+          isFirstScan ? ReviewFlowStage.summary : ReviewFlowStage.dashboard;
     }
     notifyListeners();
+  }
+
+  /// Dismisses any transient banner issue while staying in the current view.
+  void clearScanIssue() {
+    if (_scanIssue == ReviewScanIssue.none && _errorMessage == null) {
+      return;
+    }
+    _scanIssue = ReviewScanIssue.none;
+    _errorMessage = null;
+    notifyListeners();
+  }
+
+  /// Requests cancellation of an active mailbox scan and restores view state.
+  void cancelScan() {
+    final token = _activeCancellationToken;
+    if (token != null && !token.isCancelled) {
+      token.cancel();
+    }
+    if (_stage == ReviewFlowStage.loading) {
+      _activeCancellationToken = null;
+      _scanProgress = null;
+      _scanIssue = ReviewScanIssue.cancelled;
+      _errorMessage = null;
+      _stage = hasResults ? ReviewFlowStage.dashboard : ReviewFlowStage.empty;
+      notifyListeners();
+    }
   }
 
   /// Loads previously saved per-sender aggregates without network calls.
   Future<void> loadFromAggregateStore({
     bool showSummaryWhenLoaded = false,
+    bool quietIfEmpty = false,
   }) async {
-    final store = _aggregateStore;
+    final stores = await _resolveStores();
+    final store = stores.aggregateStore;
     if (store == null) {
       return;
     }
-    beginLoading();
+    if (!quietIfEmpty) {
+      beginLoading();
+    }
     try {
       final aggregates = await store.loadAll();
-      final result = InboxAnalysisEngine.resultFromAggregates(aggregates);
-      applyScanResult(result, isFirstScan: showSummaryWhenLoaded);
+      if (aggregates.isEmpty && quietIfEmpty) {
+        return;
+      }
+      final loaded = InboxAnalysisEngine.resultFromAggregates(aggregates);
+      _result = loaded;
+      _errorMessage = null;
+      _scanProgress = null;
+      _scanIssue = ReviewScanIssue.none;
+      _pruneSelections();
+      _invalidateCache();
+      if (loaded.senders.isEmpty) {
+        _stage = ReviewFlowStage.empty;
+      } else if (showSummaryWhenLoaded) {
+        _stage = ReviewFlowStage.summary;
+      } else {
+        _stage = ReviewFlowStage.dashboard;
+      }
+      notifyListeners();
     } on Object {
+      if (quietIfEmpty) {
+        return;
+      }
       _errorMessage = 'Could not load saved scan results.';
+      _scanIssue = ReviewScanIssue.otherError;
       _stage = hasResults ? ReviewFlowStage.dashboard : ReviewFlowStage.empty;
       notifyListeners();
     }
   }
 
-  /// Runs a local header scan via the injected callback and persists results.
+  /// Runs a local header scan via callback or IMAP and persists aggregates.
   Future<void> scanInbox({bool isFirstScan = true}) async {
-    final fetch = _scanMailbox;
-    if (fetch == null) {
-      return;
+    if (!canScan) {
+      await refreshCredentialStatus();
+      if (!canScan) {
+        return;
+      }
     }
+
+    final runId = ++_scanRunId;
+    final token = CancellationToken();
+    _activeCancellationToken = token;
+    _scanProgress = null;
     beginLoading();
+
     try {
-      final headers = await fetch();
-      final store = _aggregateStore;
+      final stores = await _resolveStores();
+      final aggStore = stores.aggregateStore;
+      final List<MessageHeader> headers;
+
+      if (_scanMailboxProgress != null) {
+        headers = await _scanMailboxProgress(token, (progress) {
+          if (_scanRunId == runId && !token.isCancelled) {
+            _scanProgress = progress;
+            notifyListeners();
+          }
+        });
+      } else if (_scanMailbox != null) {
+        headers = await _scanMailbox();
+      } else {
+        headers = await _fetchHeadersOverImap(
+          runId: runId,
+          token: token,
+          stores: stores,
+        );
+      }
+
+      token.throwIfCancelled();
+      if (_scanRunId != runId) {
+        return;
+      }
+
       final InboxAnalysisResult computed;
-      if (store != null) {
+      if (aggStore != null) {
         computed = await _analysisEngine.analyzeAndPersist(
           headers,
-          aggregateStore: store,
+          aggregateStore: aggStore,
         );
       } else {
         computed = await _analysisEngine.analyze(headers);
       }
-      applyScanResult(computed, isFirstScan: isFirstScan);
+
+      token.throwIfCancelled();
+      if (_scanRunId != runId) {
+        return;
+      }
+      _activeCancellationToken = null;
+      applyScanResult(
+        computed,
+        isFirstScan: isFirstScan && !hasResults,
+      );
+    } on ImapCancelledException {
+      if (_scanRunId != runId) {
+        return;
+      }
+      _activeCancellationToken = null;
+      _scanProgress = null;
+      _scanIssue = ReviewScanIssue.cancelled;
+      _errorMessage = null;
+      _stage = hasResults ? ReviewFlowStage.dashboard : ReviewFlowStage.empty;
+      notifyListeners();
+    } on AuthFailed {
+      if (_scanRunId != runId) {
+        return;
+      }
+      _activeCancellationToken = null;
+      _scanProgress = null;
+      _scanIssue = ReviewScanIssue.authFailed;
+      _errorMessage = null;
+      _stage = hasResults ? ReviewFlowStage.dashboard : ReviewFlowStage.empty;
+      notifyListeners();
+    } on NetworkError {
+      _handleOfflineFailure(runId);
+    } on TimeoutError {
+      _handleOfflineFailure(runId);
+    } on SocketException {
+      _handleOfflineFailure(runId);
     } on Object {
+      if (_scanRunId != runId) {
+        return;
+      }
+      _activeCancellationToken = null;
+      _scanProgress = null;
+      _scanIssue = ReviewScanIssue.otherError;
       _errorMessage = 'Could not complete local inbox scan.';
       _stage = hasResults ? ReviewFlowStage.dashboard : ReviewFlowStage.empty;
       notifyListeners();
     }
+  }
+
+  void _handleOfflineFailure(int runId) {
+    if (_scanRunId != runId) {
+      return;
+    }
+    _activeCancellationToken = null;
+    _scanProgress = null;
+    _scanIssue = ReviewScanIssue.offline;
+    _errorMessage = null;
+    _stage = hasResults ? ReviewFlowStage.dashboard : ReviewFlowStage.empty;
+    notifyListeners();
+  }
+
+  Future<List<MessageHeader>> _fetchHeadersOverImap({
+    required int runId,
+    required CancellationToken token,
+    required _ResolvedStores stores,
+  }) async {
+    final credStore = _credentialStore ?? SecureCredentialStore();
+    final matched = await _findStoredCredential(credStore);
+    if (matched == null) {
+      _hasStoredCredentials = false;
+      throw const AuthFailed(
+        serverMessage: 'No stored mailbox credentials found.',
+      );
+    }
+
+    final host = _resolveHost(matched.providerId, matched.credentials);
+    if (host == null || host.isEmpty) {
+      throw const ProviderConnectionException(
+        'Missing IMAP host for stored provider credentials.',
+      );
+    }
+
+    final config = ImapConfig(
+      host: host,
+      port: matched.credentials.port,
+      email: matched.credentials.email,
+      appPassword: matched.credentials.secret,
+      providerId: matched.providerId,
+    );
+    final imap = ImapReaderService(
+      config: config,
+      credentialStore: credStore,
+      syncStateRepository: stores.syncStateRepository,
+      aggregateStore: stores.aggregateStore,
+      clientFactory: _clientFactory,
+    );
+
+    const folder = 'INBOX';
+    final initialState = SyncState(
+      providerId: config.providerId,
+      folder: folder,
+      uidValidity: 0,
+      lastSyncedUid: 0,
+      lastSyncedAt: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+    );
+    final fetchResult = await imap.fetchNewHeaders(
+      initialState,
+      cancellationToken: token,
+      onProgress: (progress) {
+        if (_scanRunId == runId && !token.isCancelled) {
+          _scanProgress = progress;
+          notifyListeners();
+        }
+      },
+    );
+    await stores.syncStateRepository?.save(fetchResult.syncState);
+    return fetchResult.messages
+        .map((message) => message.toMessageHeader())
+        .toList(growable: false);
+  }
+
+  Future<_ResolvedStores> _resolveStores() async {
+    var aggStore = _aggregateStore;
+    var syncRepo = _syncStateRepository;
+
+    if (aggStore is FileLocalDataStore && syncRepo == null) {
+      syncRepo = aggStore;
+    }
+
+    if (aggStore == null || syncRepo == null) {
+      try {
+        final dir = await getApplicationSupportDirectory();
+        final fileStore = FileLocalDataStore(dir);
+        aggStore ??= fileStore;
+        syncRepo ??= fileStore;
+      } on Object catch (_) {
+        // Fallback cleanly when platform support directory is unavailable.
+      }
+    }
+
+    return (aggregateStore: aggStore, syncStateRepository: syncRepo);
+  }
+
+  Future<_StoredCred?> _findStoredCredential(CredentialStore store) async {
+    final candidateIds = <String>[
+      if (_activeProviderId != null) _activeProviderId!,
+      for (final preset in ProviderPreset.builtIn) preset.providerId,
+      'custom_imap',
+    ];
+    final visited = <String>{};
+    for (final providerId in candidateIds) {
+      if (!visited.add(providerId)) {
+        continue;
+      }
+      final credentials = await store.read(providerId);
+      if (credentials != null) {
+        return (providerId: providerId, credentials: credentials);
+      }
+    }
+    return null;
+  }
+
+  String? _resolveHost(String providerId, ProviderCredentials credentials) {
+    final explicitHost = credentials.host;
+    if (explicitHost != null && explicitHost.isNotEmpty) {
+      return explicitHost;
+    }
+    for (final preset in ProviderPreset.builtIn) {
+      if (preset.providerId == providerId) {
+        return preset.host;
+      }
+    }
+    return null;
   }
 
   /// Filters senders by [category] (`null` selects All).
@@ -454,7 +827,8 @@ final class ReviewDashboardController extends ChangeNotifier {
     _invalidateCache();
     notifyListeners();
 
-    final store = _aggregateStore;
+    final stores = await _resolveStores();
+    final store = stores.aggregateStore;
     if (store != null) {
       await store.saveAll(nextResult.aggregates);
     }
@@ -462,14 +836,26 @@ final class ReviewDashboardController extends ChangeNotifier {
 
   /// Wipes in-memory review results and selection state back to empty.
   void reset() {
+    _activeCancellationToken?.cancel();
+    _activeCancellationToken = null;
+    _scanRunId++;
     _result = null;
     _selectedCategory = null;
     _searchQuery = '';
     _errorMessage = null;
+    _scanProgress = null;
+    _scanIssue = ReviewScanIssue.none;
     _selections.clear();
     _invalidateCache();
     _stage = ReviewFlowStage.empty;
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _activeCancellationToken?.cancel();
+    _activeCancellationToken = null;
+    super.dispose();
   }
 
   int _countByState(SenderSelectionState state) {

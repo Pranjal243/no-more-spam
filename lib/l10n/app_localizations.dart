@@ -879,6 +879,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete my account'**
   String get reviewDeleteSenderTooltip;
+
+  /// Action label on sender card opening Step 6 still receiving tracking.
+  ///
+  /// In en, this message translates to:
+  /// **'Still receiving'**
+  String get reviewSenderStillReceivingLabel;
+
+  /// Placeholder message when tapping Delete my account before Step 7.
+  ///
+  /// In en, this message translates to:
+  /// **'Account-deletion guides arrive soon. Full step-by-step guides come in Step 7.'**
+  String get reviewDeleteAccountPlaceholder;
+
+  /// Placeholder message when tapping Still receiving before Step 6.
+  ///
+  /// In en, this message translates to:
+  /// **'Still receiving tracking arrives in Step 6.'**
+  String get reviewStillReceivingPlaceholder;
+
+  /// Button cancelling an in-progress inbox header scan.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get reviewScanCancelButton;
+
+  /// Determinate progress label during IMAP header scanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanned {fetched} of {total} messages'**
+  String reviewScanProgressLabel(int fetched, int total);
+
+  /// Progress label during IMAP header scanning when total is unknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanned {fetched} messages…'**
+  String reviewScanProgressIndeterminate(int fetched);
+
+  /// Helper text shown when Scan button is disabled due to missing credentials.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect a mailbox on the Connect tab to enable scanning.'**
+  String get reviewScanConnectPrompt;
+
+  /// Friendly title when an inbox scan completes with zero senders.
+  ///
+  /// In en, this message translates to:
+  /// **'No subscriptions or mail found'**
+  String get reviewEmptyNoResultsTitle;
+
+  /// Friendly explanation when an inbox scan completes with zero senders.
+  ///
+  /// In en, this message translates to:
+  /// **'We scanned your recent inbox headers and didn\'t find any recurring senders or mailing lists yet.'**
+  String get reviewEmptyNoResultsBody;
+
+  /// Friendly title when scan fails due to network or timeout error.
+  ///
+  /// In en, this message translates to:
+  /// **'You appear to be offline'**
+  String get reviewErrorOfflineTitle;
+
+  /// Friendly body when scan fails due to network or timeout error.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your Wi-Fi or cellular connection, then try scanning again.'**
+  String get reviewErrorOfflineBody;
+
+  /// Friendly title when provider rejects credentials during scan.
+  ///
+  /// In en, this message translates to:
+  /// **'App password expired or rejected'**
+  String get reviewErrorAuthFailedTitle;
+
+  /// Friendly body when provider rejects credentials during scan.
+  ///
+  /// In en, this message translates to:
+  /// **'Your mail provider rejected sign-in. Open the Connect tab to create a new app password and reconnect.'**
+  String get reviewErrorAuthFailedBody;
+
+  /// Button returning to Connect tab when app password expired or was rejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect account'**
+  String get reviewReconnectButton;
+
+  /// Friendly status notice after user cancels an in-progress scan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan cancelled. No changes were saved.'**
+  String get reviewScanCancelledNotice;
+
+  /// Button label to re-run inbox header scan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan again'**
+  String get reviewRescanButton;
 }
 
 class _AppLocalizationsDelegate

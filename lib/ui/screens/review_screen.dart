@@ -26,6 +26,7 @@ class ReviewScreen extends StatefulWidget {
     this.onOpenStillReceiving,
     this.onOpenDeletionGuide,
     this.onProceedUnsubscribe,
+    this.onOpenConnect,
     super.key,
   });
 
@@ -49,6 +50,9 @@ class ReviewScreen extends StatefulWidget {
 
   /// Optional hand-off invoked with selected senders for Step 8 execution.
   final void Function(List<SenderAnalysis> selected)? onProceedUnsubscribe;
+
+  /// Optional callback returning to Connect when credentials expire.
+  final VoidCallback? onOpenConnect;
 
   @override
   State<ReviewScreen> createState() => _ReviewScreenState();
@@ -157,7 +161,7 @@ class _ReviewScreenState extends State<ReviewScreen>
       return;
     }
     final l10n = AppLocalizations.of(context);
-    _showNotice(l10n.reviewComingSoonNotice(l10n.reviewStillReceivingTitle));
+    _showNotice(l10n.reviewStillReceivingPlaceholder);
   }
 
   void _handleDeleteAccount([SenderAnalysis? sender]) {
@@ -167,7 +171,7 @@ class _ReviewScreenState extends State<ReviewScreen>
       return;
     }
     final l10n = AppLocalizations.of(context);
-    _showNotice(l10n.reviewComingSoonNotice(l10n.reviewDeleteAccountTitle));
+    _showNotice(l10n.reviewDeleteAccountPlaceholder);
   }
 
   void _handleProceedUnsubscribe() {
@@ -290,12 +294,17 @@ class _ReviewScreenState extends State<ReviewScreen>
   Widget build(BuildContext context) {
     switch (_controller.stage) {
       case ReviewFlowStage.loading:
-        return const ReviewLoadingSkeleton();
+        return ReviewLoadingSkeleton(
+          progress: _controller.scanProgress,
+          onCancel: _controller.canCancelScan ? _controller.cancelScan : null,
+        );
       case ReviewFlowStage.empty:
         return _ReviewEmptyState(
+          scanIssue: _controller.scanIssue,
           errorMessage: _controller.errorMessage,
-          canScan: _controller.canScan || widget.onScanRequested != null,
+          canScan: _controller.hasStoredCredentials,
           onScan: _handleScan,
+          onOpenConnect: widget.onOpenConnect,
         );
       case ReviewFlowStage.summary:
         return ScanSummaryScreen(
@@ -352,6 +361,19 @@ class _ReviewScreenState extends State<ReviewScreen>
                               style: theme.textTheme.headlineSmall,
                             ),
                           ),
+                          IconButton(
+                            key: const Key('review_rescan_button'),
+                            tooltip: l10n.reviewRescanButton,
+                            constraints: const BoxConstraints(
+                              minWidth: 48,
+                              minHeight: 48,
+                            ),
+                            onPressed: _controller.hasStoredCredentials
+                                ? () => unawaited(_handleScan())
+                                : null,
+                            icon: const Icon(Icons.refresh),
+                          ),
+                          const SizedBox(width: 4),
                           OutlinedButton.icon(
                             key: const Key('review_view_summary_button'),
                             onPressed: _controller.openSummary,
@@ -363,6 +385,16 @@ class _ReviewScreenState extends State<ReviewScreen>
                           ),
                         ],
                       ),
+                      if (_controller.scanIssue !=
+                          ReviewScanIssue.none) ...<Widget>[
+                        const SizedBox(height: 10),
+                        _ScanIssueNoticeCard(
+                          scanIssue: _controller.scanIssue,
+                          errorMessage: _controller.errorMessage,
+                          onOpenConnect: widget.onOpenConnect,
+                          onDismiss: _controller.clearScanIssue,
+                        ),
+                      ],
                       const SizedBox(height: 12),
                       _DashboardSummaryCards(
                         noiseScore: _controller.noiseScore,
@@ -448,6 +480,7 @@ class _ReviewScreenState extends State<ReviewScreen>
                         onEditCategory: () {
                           unawaited(_openCategoryPicker(sender));
                         },
+                        onStillReceiving: _handleStillReceiving,
                         onDeleteAccount: () => _handleDeleteAccount(sender),
                       );
                     },
@@ -470,14 +503,18 @@ class _ReviewScreenState extends State<ReviewScreen>
 
 class _ReviewEmptyState extends StatelessWidget {
   const _ReviewEmptyState({
+    required this.scanIssue,
     required this.errorMessage,
     required this.canScan,
     required this.onScan,
+    required this.onOpenConnect,
   });
 
+  final ReviewScanIssue scanIssue;
   final String? errorMessage;
   final bool canScan;
   final Future<void> Function() onScan;
+  final VoidCallback? onOpenConnect;
 
   @override
   Widget build(BuildContext context) {
@@ -485,7 +522,22 @@ class _ReviewEmptyState extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
+    final isNoResults = scanIssue == ReviewScanIssue.noResults;
+    final IconData icon;
+    final String heading;
+    final String body;
+    if (isNoResults) {
+      icon = Icons.inbox_outlined;
+      heading = l10n.reviewEmptyNoResultsTitle;
+      body = l10n.reviewEmptyNoResultsBody;
+    } else {
+      icon = Icons.mark_email_read_outlined;
+      heading = l10n.reviewPlaceholderTitle;
+      body = l10n.reviewPlaceholderBody;
+    }
+
     return Center(
+      key: isNoResults ? const Key('review_empty_no_results') : null,
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: ConstrainedBox(
@@ -494,58 +546,204 @@ class _ReviewEmptyState extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Icon(
-                Icons.mark_email_read_outlined,
+                icon,
                 size: 48,
                 color: scheme.primary,
-                semanticLabel: l10n.reviewPlaceholderTitle,
+                semanticLabel: heading,
               ),
               const SizedBox(height: 16),
               Text(
-                l10n.reviewPlaceholderTitle,
+                heading,
                 style: theme.textTheme.headlineSmall,
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 8),
               Text(
-                l10n.reviewPlaceholderBody,
+                body,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
                 textAlign: TextAlign.center,
               ),
-              if (errorMessage != null) ...<Widget>[
+              if (scanIssue != ReviewScanIssue.none &&
+                  scanIssue != ReviewScanIssue.noResults) ...<Widget>[
                 const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: scheme.errorContainer,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    errorMessage!,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: scheme.onErrorContainer,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
+                _ScanIssueNoticeCard(
+                  scanIssue: scanIssue,
+                  errorMessage: errorMessage,
+                  onOpenConnect: onOpenConnect,
                 ),
               ],
-              if (canScan) ...<Widget>[
-                const SizedBox(height: 20),
-                FilledButton.icon(
-                  key: const Key('review_scan_inbox_button'),
-                  onPressed: () {
-                    unawaited(onScan());
-                  },
-                  icon: const Icon(Icons.search_outlined),
-                  label: Text(l10n.reviewScanInboxButton),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(180, 48),
+              if (!canScan && scanIssue == ReviewScanIssue.none) ...<Widget>[
+                const SizedBox(height: 14),
+                Text(
+                  l10n.reviewScanConnectPrompt,
+                  key: const Key('review_scan_connect_prompt'),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
                   ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+              const SizedBox(height: 20),
+              FilledButton.icon(
+                key: const Key('review_scan_inbox_button'),
+                onPressed: canScan ? () => unawaited(onScan()) : null,
+                icon: const Icon(Icons.search_outlined),
+                label: Text(
+                  isNoResults
+                      ? l10n.reviewRescanButton
+                      : l10n.reviewScanInboxButton,
+                ),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(180, 48),
+                ),
+              ),
+              if (!canScan &&
+                  onOpenConnect != null &&
+                  scanIssue != ReviewScanIssue.authFailed) ...<Widget>[
+                const SizedBox(height: 8),
+                TextButton(
+                  key: const Key('review_connect_mailbox_button'),
+                  onPressed: onOpenConnect,
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                  child: Text(l10n.navConnectLabel),
                 ),
               ],
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ScanIssueNoticeCard extends StatelessWidget {
+  const _ScanIssueNoticeCard({
+    required this.scanIssue,
+    required this.errorMessage,
+    required this.onOpenConnect,
+    this.onDismiss,
+  });
+
+  final ReviewScanIssue scanIssue;
+  final String? errorMessage;
+  final VoidCallback? onOpenConnect;
+  final VoidCallback? onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    var cardKey = const Key('review_dashboard_issue_banner');
+    var background = scheme.errorContainer;
+    var foreground = scheme.onErrorContainer;
+    var icon = Icons.error_outline;
+    String? title;
+    var body = errorMessage ?? l10n.errorGeneric;
+    var showReconnect = false;
+
+    switch (scanIssue) {
+      case ReviewScanIssue.offline:
+        cardKey = const Key('review_error_offline');
+        icon = Icons.wifi_off_outlined;
+        title = l10n.reviewErrorOfflineTitle;
+        body = l10n.reviewErrorOfflineBody;
+      case ReviewScanIssue.authFailed:
+        cardKey = const Key('review_error_auth_failed');
+        icon = Icons.key_off_outlined;
+        title = l10n.reviewErrorAuthFailedTitle;
+        body = l10n.reviewErrorAuthFailedBody;
+        showReconnect = onOpenConnect != null;
+      case ReviewScanIssue.cancelled:
+        cardKey = const Key('review_scan_cancelled_notice');
+        background = scheme.secondaryContainer;
+        foreground = scheme.onSecondaryContainer;
+        icon = Icons.info_outline;
+        body = l10n.reviewScanCancelledNotice;
+      case ReviewScanIssue.otherError:
+        cardKey = const Key('review_error_generic');
+      case ReviewScanIssue.noResults:
+        cardKey = const Key('review_empty_no_results');
+        background = scheme.secondaryContainer;
+        foreground = scheme.onSecondaryContainer;
+        icon = Icons.inbox_outlined;
+        title = l10n.reviewEmptyNoResultsTitle;
+        body = l10n.reviewEmptyNoResultsBody;
+      case ReviewScanIssue.none:
+        return const SizedBox.shrink();
+    }
+
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      child: Container(
+        key: cardKey,
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Icon(icon, color: foreground),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      if (title != null) ...<Widget>[
+                        Text(
+                          title,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: foreground,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                      ],
+                      Text(
+                        body,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: foreground,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (onDismiss != null)
+                  IconButton(
+                    tooltip: l10n.reviewClearSearchLabel,
+                    onPressed: onDismiss,
+                    color: foreground,
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    icon: const Icon(Icons.close, size: 18),
+                  ),
+              ],
+            ),
+            if (showReconnect) ...<Widget>[
+              const SizedBox(height: 10),
+              FilledButton.tonalIcon(
+                key: const Key('review_reconnect_button'),
+                onPressed: onOpenConnect,
+                icon: const Icon(Icons.lock_reset_outlined),
+                label: Text(l10n.reviewReconnectButton),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );
@@ -1120,6 +1318,7 @@ class _SenderDashboardCard extends StatelessWidget {
     required this.onToggleKeep,
     required this.onToggleUnsubscribe,
     required this.onEditCategory,
+    required this.onStillReceiving,
     required this.onDeleteAccount,
     super.key,
   });
@@ -1129,6 +1328,7 @@ class _SenderDashboardCard extends StatelessWidget {
   final VoidCallback onToggleKeep;
   final VoidCallback onToggleUnsubscribe;
   final VoidCallback onEditCategory;
+  final VoidCallback onStillReceiving;
   final VoidCallback onDeleteAccount;
 
   @override
@@ -1263,15 +1463,38 @@ class _SenderDashboardCard extends StatelessWidget {
                     onTap: onToggleUnsubscribe,
                   ),
                 ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: <Widget>[
+                Semantics(
+                  button: true,
+                  label: '${l10n.reviewSenderStillReceivingLabel} $title',
+                  child: FilledButton.tonalIcon(
+                    key: Key('sender_still_receiving_btn_${sender.senderKey}'),
+                    onPressed: onStillReceiving,
+                    icon: const Icon(
+                      Icons.notifications_active_outlined,
+                      size: 18,
+                    ),
+                    label: Text(l10n.reviewSenderStillReceivingLabel),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                  ),
+                ),
                 Semantics(
                   button: true,
                   label: '${l10n.reviewDeleteSenderTooltip} $title',
-                  child: TextButton.icon(
+                  child: FilledButton.tonalIcon(
                     key: Key('sender_delete_btn_${sender.senderKey}'),
                     onPressed: onDeleteAccount,
                     icon: const Icon(Icons.person_remove_outlined, size: 18),
                     label: Text(l10n.reviewDeleteSenderTooltip),
-                    style: TextButton.styleFrom(
+                    style: FilledButton.styleFrom(
                       minimumSize: const Size(48, 48),
                     ),
                   ),
