@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inbox_reset/inbox_reset.dart';
 import 'package:inbox_reset/l10n/app_localizations.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../helpers/in_memory_local_data_store.dart';
 
 double _contrastRatio(Color foreground, Color background) {
   double linear(double channel) {
@@ -310,10 +312,38 @@ Widget _wrapScreen(
     theme: AppTheme.light(),
     darkTheme: AppTheme.dark(),
     themeMode: themeMode,
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    localizationsDelegates: appLocalizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
     home: Scaffold(body: SafeArea(child: child)),
   );
+}
+
+/// Scrolls the review dashboard's vertical list until [finder] is built and
+/// visible.
+///
+/// Sender rows live in a lazy SliverList below a tall header, so rows that
+/// start outside the viewport plus cache extent are not built yet and
+/// `ensureVisible` cannot reach them.
+Future<void> _scrollToSender(WidgetTester tester, Finder finder) async {
+  await tester.scrollUntilVisible(
+    finder,
+    200,
+    scrollable: find
+        .byWidgetPredicate(
+          (widget) =>
+              widget is Scrollable &&
+              axisDirectionToAxis(widget.axisDirection) == Axis.vertical,
+        )
+        .first,
+  );
+  await tester.pumpAndSettle();
+}
+
+/// Scrolls back to a header control (search, sort) after the test has
+/// scrolled down into the sender list, where the header is offstage.
+Future<void> _scrollToHeader(WidgetTester tester, Key key) async {
+  await tester.ensureVisible(find.byKey(key, skipOffstage: false));
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -543,16 +573,9 @@ void main() {
     testWidgets('supports tabs, search, sort, category edit, and actions', (
       tester,
     ) async {
-      final tempDir = await Directory.systemTemp.createTemp('inbox_ui_');
-      addTearDown(() async {
-        if (await tempDir.exists()) {
-          await tempDir.delete(recursive: true);
-        }
-      });
-
-      final store = FileLocalDataStore(tempDir);
+      final store = InMemoryLocalDataStore();
       final result = _sampleResult();
-      await tester.runAsync(() => store.saveAll(result.aggregates));
+      await store.saveAll(result.aggregates);
 
       final controller = ReviewDashboardController(
         aggregateStore: store,
@@ -592,12 +615,15 @@ void main() {
       expect(deletionTarget, isNull);
 
       // Sender displays volume, frequency, last seen, and unsub method.
+      await _scrollToSender(tester, find.text('20 emails'));
       expect(find.text('20 emails'), findsOneWidget);
-      expect(find.text('12.5/mo'), findsOneWidget);
+      // 12.5/mo is shown rounded: rates >= 10 display as whole numbers.
+      expect(find.text('13/mo'), findsOneWidget);
       expect(find.text('Last: Oct 20, 2026'), findsOneWidget);
       expect(find.text('One-click'), findsWidgets);
 
       // Search and filtered empty state recovery.
+      await _scrollToHeader(tester, const Key('review_search_field'));
       await tester.enterText(
         find.byKey(const Key('review_search_field')),
         'zzz-no-match',
@@ -610,8 +636,8 @@ void main() {
       expect(find.text('ShopDeals'), findsOneWidget);
 
       // Sort dropdown changes ordering cleanly.
+      await _scrollToHeader(tester, const Key('review_sort_dropdown'));
       final sortDropdown = find.byKey(const Key('review_sort_dropdown'));
-      await tester.ensureVisible(sortDropdown);
       await tester.tap(sortDropdown);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Name A–Z').last);
@@ -622,7 +648,7 @@ void main() {
       final categoryBtn = find.byKey(
         const Key('sender_category_btn_domain:chase.example'),
       );
-      await tester.ensureVisible(categoryBtn);
+      await _scrollToSender(tester, categoryBtn);
       await tester.tap(categoryBtn);
       await tester.pumpAndSettle();
 
@@ -631,9 +657,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-      final saved = await tester.runAsync(store.loadAll);
-      final chaseSaved = saved!.firstWhere(
+      final saved = await store.loadAll();
+      final chaseSaved = saved.firstWhere(
         (a) => a.senderKey == 'domain:chase.example',
       );
       expect(chaseSaved.userCategoryOverride, SenderCategory.travel);
@@ -642,7 +667,7 @@ void main() {
       final senderDeleteBtn = find.byKey(
         const Key('sender_delete_btn_domain:chase.example'),
       );
-      await tester.ensureVisible(senderDeleteBtn);
+      await _scrollToSender(tester, senderDeleteBtn);
       await tester.tap(senderDeleteBtn);
       await tester.pumpAndSettle();
       expect(deletionTarget?.senderKey, 'domain:chase.example');
@@ -677,7 +702,7 @@ void main() {
       final keepSubstack = find.byKey(
         const Key('sender_keep_btn_list:tech-dispatch.substack.com'),
       );
-      await tester.ensureVisible(keepSubstack);
+      await _scrollToSender(tester, keepSubstack);
       await tester.tap(keepSubstack);
       await tester.pumpAndSettle();
 
@@ -761,7 +786,7 @@ void main() {
       }
       await tester.pumpAndSettle();
 
-      final gmailTile = find.byKey(const Key('provider_tile_gmail'));
+      final gmailTile = find.byKey(const Key('provider_tile_gmail_imap'));
       await tester.ensureVisible(gmailTile);
       await tester.tap(gmailTile);
       await tester.pumpAndSettle();
@@ -897,7 +922,8 @@ void main() {
       final stillBtn = find.byKey(
         const Key('sender_still_receiving_btn_domain:chase.example'),
       );
-      await tester.ensureVisible(stillBtn);
+      // Sender rows are built lazily: scroll them into existence first.
+      await _scrollToSender(tester, stillBtn);
       await tester.tap(stillBtn);
       await tester.pumpAndSettle();
       expect(
@@ -908,7 +934,7 @@ void main() {
       final deleteBtn = find.byKey(
         const Key('sender_delete_btn_domain:chase.example'),
       );
-      await tester.ensureVisible(deleteBtn);
+      await _scrollToSender(tester, deleteBtn);
       await tester.tap(deleteBtn);
       await tester.pumpAndSettle();
       expect(
@@ -964,6 +990,8 @@ void main() {
     ) async {
       final completer = Completer<List<MessageHeader>>();
       final controller = ReviewDashboardController(
+        // In-memory store: real file I/O cannot complete inside testWidgets.
+        aggregateStore: InMemoryLocalDataStore(),
         analysisEngine: const InboxAnalysisEngine(useIsolate: false),
         scanMailboxProgress: (token, onProgress) {
           onProgress(
@@ -1016,6 +1044,8 @@ void main() {
       var reconnectTapped = 0;
 
       final controller = ReviewDashboardController(
+        // In-memory store: real file I/O cannot complete inside testWidgets.
+        aggregateStore: InMemoryLocalDataStore(),
         analysisEngine: const InboxAnalysisEngine(useIsolate: false),
         scanMailbox: () async {
           if (mode == 'offline') {

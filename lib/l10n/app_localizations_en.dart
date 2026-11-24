@@ -1,3 +1,5 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -7,7 +9,7 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appTitle => 'InboxReset';
+  String get appTitle => 'Off My List';
 
   @override
   String get navConnectLabel => 'Connect';
@@ -23,24 +25,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connectPlaceholderBody =>
-      'Pick your email provider or enter your email address below. '
-      'All credentials stay in device secure storage.';
+      'Pick your email provider or enter your email address below. All credentials stay in device secure storage.';
 
   @override
   String get reviewPlaceholderTitle => 'Review Senders';
 
   @override
   String get reviewPlaceholderBody =>
-      'Grouped newsletters, noise score, unsubscribe actions, and '
-      'account-deletion guides will appear here after scanning.';
+      'Grouped newsletters, noise score, unsubscribe actions, and account-deletion guides will appear here after scanning.';
 
   @override
   String get finishPlaceholderTitle => 'Finish & Clean Up';
 
   @override
   String get finishPlaceholderBody =>
-      'Remove your provider app password and wipe local app data when you '
-      'are done.';
+      'Remove your provider app password and wipe local app data when you are done.';
 
   @override
   String get privacyBadgeLabel => '100% On-Device & Read-Only';
@@ -52,8 +51,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get connectEmailHint => 'name@example.com';
 
   @override
-  String connectMatchedProviderHint(String providerName) =>
-      'Detected $providerName from your email domain.';
+  String connectMatchedProviderHint(String providerName) {
+    return 'Detected $providerName from your email domain.';
+  }
 
   @override
   String get connectWhyNeedThisLabel => 'Why do I need this?';
@@ -63,20 +63,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connectPrivacySheetBody1 =>
-      'An app password is a separate, revocable passcode just for InboxReset. '
-      'You never share your main email password.';
+      'An app password is a separate, revocable passcode just for Off My List. You never share your main email password.';
 
   @override
   String get connectPrivacySheetBody2 =>
-      'InboxReset connects straight from your phone using read-only IMAP '
-      '(EXAMINE and BODY.PEEK). It never marks mail as read, deletes messages, '
-      'or sends mail.';
+      'Off My List connects straight from your phone using read-only IMAP (EXAMINE and BODY.PEEK). It never marks mail as read, deletes messages, or sends mail.';
 
   @override
   String get connectPrivacySheetBody3 =>
-      'Your app password stays inside your device Keychain or Keystore, is '
-      'never uploaded or logged, and can be revoked on your provider\'s '
-      'security page anytime.';
+      'Your app password stays inside your device Keychain or Keystore, is never uploaded or logged, and can be revoked on your provider\'s security page anytime.';
 
   @override
   String get connectPrivacySheetClose => 'Got it';
@@ -92,12 +87,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get connectStartSetupButton => 'Start setup';
 
   @override
-  String get connectSelectProviderPrompt =>
-      'Choose a provider above to begin.';
+  String get connectSelectProviderPrompt => 'Choose a provider above to begin.';
 
   @override
-  String wizardStepCounter(int current, int total) =>
-      'Step $current of $total';
+  String wizardStepCounter(int current, int total) {
+    return 'Step $current of $total';
+  }
 
   @override
   String get wizardBackLabel => 'Back';
@@ -107,8 +102,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get wizardOpenBrowserFailed =>
-      'Could not open the browser tab. Please open the provider security '
-      'page manually.';
+      'Could not open the browser tab. Please open the provider security page manually.';
 
   @override
   String get wizardInputEmailLabel => 'Email address';
@@ -125,14 +119,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'Enter a valid email address (for example, name@example.com).';
 
   @override
-  String wizardSigningInAs(String email) => 'Signing in as $email';
+  String wizardSigningInAs(String email) {
+    return 'Signing in as $email';
+  }
 
   @override
   String get wizardEditEmailLabel => 'Edit';
 
   @override
-  String wizardEmailDomainMismatchHint(String article, String providerName) =>
-      'This doesn\'t look like $article $providerName address. Is that right?';
+  String wizardEmailDomainMismatchHint(String article, String providerName) {
+    return 'This doesn\'t look like $article $providerName address. Is that right?';
+  }
 
   @override
   String get wizardInputPasswordLabel => 'App password';
@@ -174,59 +171,49 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wizardTestingConnectionLabel => 'Testing connection…';
 
   @override
-  String wizardSuccessTitle(String providerName) =>
-      'Connected to $providerName';
+  String wizardSuccessTitle(String providerName) {
+    return 'Connected to $providerName';
+  }
 
   @override
   String get wizardSuccessBody =>
-      'Read-only IMAP verified. Your app password is stored securely on this '
-      'device only.';
+      'Read-only IMAP verified. Your app password is stored securely on this device only.';
 
   @override
   String get wizardGoToReviewLabel => 'Continue to Review';
 
   @override
   String get errorAuthFailedGeneral =>
-      'Sign-in was rejected. Check that the email address is spelled '
-      'correctly, that you pasted the newly generated app password (not your '
-      'main account password), and that 2-Step Verification is on.';
+      'Sign-in was rejected. Check that the email address is spelled correctly, that you pasted the newly generated app password (not your main account password), and that 2-Step Verification is on.';
 
   @override
   String get errorAuthFailedIcloud =>
-      'Apple rejected sign-in after trying both your iCloud username and full '
-      'address. Check that your email address is spelled correctly, '
-      'two-factor authentication is on, and your app-specific password keeps '
-      'its dashes.';
+      'Apple rejected sign-in after trying both your iCloud username and full address. Check that your email address is spelled correctly, two-factor authentication is on, and your app-specific password keeps its dashes.';
 
   @override
-  String errorNetwork(String host) =>
-      'Could not reach $host. Check your Wi-Fi or cellular connection and try '
-      'again.';
+  String errorNetwork(String host) {
+    return 'Could not reach $host. Check your Wi-Fi or cellular connection and try again.';
+  }
 
   @override
   String get errorTimeout =>
-      'The mail server took too long to respond. Check your connection or VPN '
-      'and try again.';
+      'The mail server took too long to respond. Check your connection or VPN and try again.';
 
   @override
   String get errorTls =>
-      'Could not verify a secure encrypted connection to the mail server. '
-      'Check your device date/time or network proxy.';
+      'Could not verify a secure encrypted connection to the mail server. Check your device date/time or network proxy.';
 
   @override
   String get errorServerRejected =>
-      'The mail server refused read-only mailbox access. Check that IMAP '
-      'access is turned on in your provider settings, then try again.';
+      'The mail server refused read-only mailbox access. Check that IMAP access is turned on in your provider settings, then try again.';
 
   @override
   String get errorConnectionMissingHost =>
-      'Missing mail server configuration for this provider. Please re-select '
-      'your provider.';
+      'Missing mail server configuration for this provider. Please re-select your provider.';
 
   @override
   String get errorGeneric =>
-      'Something went wrong while testing your connection. Please double-check '
-      'your details and try again.';
+      'Something went wrong while testing your connection. Please double-check your details and try again.';
 
   @override
   String get finishRevokeSectionTitle => 'Revoke your app password';
@@ -235,7 +222,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get finishProviderPickerLabel => 'Provider guide';
 
   @override
-  String finishLastVerified(String date) => 'Guide verified $date';
+  String finishLastVerified(String date) {
+    return 'Guide verified $date';
+  }
 
   @override
   String get finishWipeButtonLabel => 'Wipe local credentials & data';
@@ -308,8 +297,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Open step-by-step account-deletion guides';
 
   @override
-  String reviewComingSoonNotice(String featureName) =>
-      '$featureName opens in a later step.';
+  String reviewComingSoonNotice(String featureName) {
+    return '$featureName opens in a later step.';
+  }
 
   @override
   String get reviewCategoryAll => 'All';
@@ -369,26 +359,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sortAlphabetical => 'Name A–Z';
 
   @override
-  String reviewKeepPromptHeadline(String category) =>
-      'Keep 1–2 favourites in $category';
+  String reviewKeepPromptHeadline(String category) {
+    return 'Keep 1–2 favourites in $category';
+  }
 
   @override
   String get reviewKeepPromptBodyZero =>
-      'Pick 1–2 senders you truly enjoy reading, then bulk-select the rest to '
-      'unsubscribe.';
+      'Pick 1–2 senders you truly enjoy reading, then bulk-select the rest to unsubscribe.';
 
   @override
-  String reviewKeepPromptBodySome(int keptCount, int restCount) =>
-      'Keeping $keptCount favourite. Ready to select the remaining $restCount '
-      'to unsubscribe.';
+  String reviewKeepPromptBodySome(int keptCount, int restCount) {
+    return 'Keeping $keptCount favourite. Ready to select the remaining $restCount to unsubscribe.';
+  }
 
   @override
-  String reviewKeepPromptBodyMany(int keptCount) =>
-      'Keeping $keptCount favourites (recommended: 1–2). You can still select '
-      'the rest.';
+  String reviewKeepPromptBodyMany(int keptCount) {
+    return 'Keeping $keptCount favourites (recommended: 1–2). You can still select the rest.';
+  }
 
   @override
-  String reviewBulkSelectRestLabel(int count) => 'Bulk-select rest ($count)';
+  String reviewBulkSelectRestLabel(int count) {
+    return 'Bulk-select rest ($count)';
+  }
 
   @override
   String get reviewKeepButtonLabel => 'Keep';
@@ -400,17 +392,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reviewEditCategoryTitle => 'Edit category';
 
   @override
-  String reviewEditCategoryReset(String category) =>
-      'Reset to detected ($category)';
+  String reviewEditCategoryReset(String category) {
+    return 'Reset to detected ($category)';
+  }
 
   @override
-  String reviewSenderVolume(int count) => '$count emails';
+  String reviewSenderVolume(int count) {
+    return '$count emails';
+  }
 
   @override
-  String reviewSenderFrequency(String rate) => '$rate/mo';
+  String reviewSenderFrequency(String rate) {
+    return '$rate/mo';
+  }
 
   @override
-  String reviewSenderLastSeen(String date) => 'Last: $date';
+  String reviewSenderLastSeen(String date) {
+    return 'Last: $date';
+  }
 
   @override
   String get unsubscribeMethodOneClick => 'One-click';
@@ -425,21 +424,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get unsubscribeMethodNone => 'No link';
 
   @override
-  String reviewStickySelectedCount(int count) => '$count to unsubscribe';
+  String reviewStickySelectedCount(int count) {
+    return '$count to unsubscribe';
+  }
 
   @override
-  String reviewStickyKeptCount(int count) => '$count kept';
+  String reviewStickyKeptCount(int count) {
+    return '$count kept';
+  }
 
   @override
   String get reviewStickyClearLabel => 'Clear';
 
   @override
-  String reviewStickyProceedLabel(int count) => 'Unsubscribe ($count)';
+  String reviewStickyProceedLabel(int count) {
+    return 'Unsubscribe ($count)';
+  }
 
   @override
-  String reviewNoExecutionNotice(int count) =>
-      'Selection saved ($count selected). Unsubscribe execution runs in Step '
-      '8.';
+  String reviewNoExecutionNotice(int count) {
+    return 'Selection saved ($count selected). Unsubscribe execution runs in Step 8.';
+  }
 
   @override
   String get reviewFilteredEmptyTitle => 'No matching senders';
@@ -469,8 +474,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reviewDeleteAccountPlaceholder =>
-      'Account-deletion guides arrive soon. Full step-by-step guides come in '
-      'Step 7.';
+      'Account-deletion guides arrive soon. Full step-by-step guides come in Step 7.';
 
   @override
   String get reviewStillReceivingPlaceholder =>
@@ -480,12 +484,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reviewScanCancelButton => 'Cancel';
 
   @override
-  String reviewScanProgressLabel(int fetched, int total) =>
-      'Scanned $fetched of $total messages';
+  String reviewScanProgressLabel(int fetched, int total) {
+    return 'Scanned $fetched of $total messages';
+  }
 
   @override
-  String reviewScanProgressIndeterminate(int fetched) =>
-      'Scanned $fetched messages…';
+  String reviewScanProgressIndeterminate(int fetched) {
+    return 'Scanned $fetched messages…';
+  }
 
   @override
   String get reviewScanConnectPrompt =>
@@ -496,8 +502,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reviewEmptyNoResultsBody =>
-      'We scanned your recent inbox headers and didn\'t find any recurring '
-      'senders or mailing lists yet.';
+      'We scanned your recent inbox headers and didn\'t find any recurring senders or mailing lists yet.';
 
   @override
   String get reviewErrorOfflineTitle => 'You appear to be offline';
@@ -511,8 +516,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reviewErrorAuthFailedBody =>
-      'Your mail provider rejected sign-in. Open the Connect tab to create a '
-      'new app password and reconnect.';
+      'Your mail provider rejected sign-in. Open the Connect tab to create a new app password and reconnect.';
 
   @override
   String get reviewReconnectButton => 'Reconnect account';

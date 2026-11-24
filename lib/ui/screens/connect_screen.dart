@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../onboarding/guide_repository.dart';
 import '../../onboarding/link_opener.dart';

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'analysis/analysis_models.dart';
 import 'analysis/inbox_analysis_engine.dart';
@@ -16,6 +16,18 @@ import 'providers/imap/imap_reader_service.dart';
 import 'providers/provider_registry.dart';
 import 'ui/review/review_dashboard_controller.dart';
 import 'ui/shell/app_shell.dart';
+
+/// Localization delegates shared by the app and its widget tests.
+///
+/// Combines the generated [AppLocalizations.delegate] with the material_ui
+/// Material, Cupertino and Widgets delegates. Used instead of
+/// `AppLocalizations.localizationsDelegates`, which gen-l10n in Flutter 3.50
+/// still builds from the deprecated flutter_localizations delegates.
+const List<LocalizationsDelegate<dynamic>> appLocalizationsDelegates =
+    <LocalizationsDelegate<dynamic>>[
+  AppLocalizations.delegate,
+  ...GlobalMaterialLocalizations.delegates,
+];
 
 /// Root widget for InboxReset.
 class InboxResetApp extends StatelessWidget {
@@ -95,7 +107,7 @@ class InboxResetApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: AppShell(
         guideRepository: guideRepository,

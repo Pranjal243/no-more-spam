@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Maps JSON icon names from `provider_guides.json` to simple Material icons.
 IconData guideIconForName(String? name) {

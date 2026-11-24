@@ -17,3 +17,5 @@ ios/.symlinks/
 *.log
 .env*
 !.env.example
+.idea/
+*.iml

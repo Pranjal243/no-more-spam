@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../analysis/analysis_models.dart';
 import '../../analysis/inbox_analysis_engine.dart';
@@ -405,7 +405,7 @@ class _ReviewScreenState extends State<ReviewScreen>
                       const SizedBox(height: 14),
                       _ProminentEntryPointsRow(
                         onStillReceiving: _handleStillReceiving,
-                        onDeleteAccount: () => _handleDeleteAccount(),
+                        onDeleteAccount: _handleDeleteAccount,
                       ),
                       const SizedBox(height: 12),
                       _CategoryTabStrip(
@@ -637,10 +637,10 @@ class _ScanIssueNoticeCard extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
-    Key cardKey = const Key('review_dashboard_issue_banner');
-    Color background = scheme.errorContainer;
-    Color foreground = scheme.onErrorContainer;
-    IconData icon = Icons.error_outline;
+    var cardKey = const Key('review_dashboard_issue_banner');
+    var background = scheme.errorContainer;
+    var foreground = scheme.onErrorContainer;
+    var icon = Icons.error_outline;
     String? title;
     var body = errorMessage ?? l10n.errorGeneric;
     var showReconnect = false;

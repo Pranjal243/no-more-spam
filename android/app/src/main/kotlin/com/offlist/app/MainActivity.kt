@@ -1,4 +1,4 @@
-package com.inboxreset.app
+package com.offlist.app
 
 import io.flutter.embedding.android.FlutterActivity
 

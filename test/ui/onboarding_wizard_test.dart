@@ -1,10 +1,10 @@
 import 'dart:ui' show Tristate;
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inbox_reset/inbox_reset.dart';
 import 'package:inbox_reset/l10n/app_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 
 final class _RecordingLinkOpener implements LinkOpener {
   final List<Uri> openedUrls = <Uri>[];
@@ -106,7 +106,7 @@ void main() {
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: themeMode,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: AppShell(
         key: ValueKey<int>(shellInstanceId),

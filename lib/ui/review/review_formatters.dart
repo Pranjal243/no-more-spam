@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../analysis/analysis_models.dart';
 import '../../analysis/sender_category.dart';
@@ -80,6 +80,9 @@ String localizedSortOption(
 }
 
 /// Formats monthly frequency neatly without trailing `.0`.
+///
+/// Rates of 10 or more are rounded to whole numbers (`12.5` -> `13`); lower
+/// non-integer rates keep one decimal (`4.5` -> `4.5`).
 String formatMonthlyRate(double rate) {
   if (rate >= 10 || rate == rate.roundToDouble()) {
     return rate.round().toString();
