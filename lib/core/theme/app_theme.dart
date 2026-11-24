@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Light and dark Material 3 themes calibrated for WCAG AA contrast.
 abstract final class AppTheme {

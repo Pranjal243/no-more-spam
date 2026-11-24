@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inbox_reset/app.dart';
+import 'package:material_ui/material_ui.dart';
 
 Future<void> _pumpUntilLoaded(WidgetTester tester) async {
   for (var i = 0; i < 50; i++) {

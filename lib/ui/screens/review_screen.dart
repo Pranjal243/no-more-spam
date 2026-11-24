@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../analysis/analysis_models.dart';
 import '../../analysis/inbox_analysis_engine.dart';
@@ -373,7 +373,7 @@ class _ReviewScreenState extends State<ReviewScreen>
                       const SizedBox(height: 14),
                       _ProminentEntryPointsRow(
                         onStillReceiving: _handleStillReceiving,
-                        onDeleteAccount: () => _handleDeleteAccount(),
+                        onDeleteAccount: _handleDeleteAccount,
                       ),
                       const SizedBox(height: 12),
                       _CategoryTabStrip(

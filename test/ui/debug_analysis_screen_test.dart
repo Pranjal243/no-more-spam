@@ -1,14 +1,14 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inbox_reset/inbox_reset.dart';
 import 'package:inbox_reset/l10n/app_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 
 Widget _wrapScreen(Widget child) {
   return MaterialApp(
     theme: AppTheme.light(),
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    localizationsDelegates: appLocalizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
     home: child,
   );
@@ -107,7 +107,7 @@ void main() {
       );
       expect(rawJson, isNotNull);
       expect(
-        rawJson!,
+        rawJson,
         isNot(contains('SECRET_SUBJECT_NEVER_DISPLAYED')),
       );
       expect(rawJson, isNot(contains('invoice #88')));

@@ -1,10 +1,10 @@
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inbox_reset/inbox_reset.dart';
 import 'package:inbox_reset/l10n/app_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 
 double _contrastRatio(Color foreground, Color background) {
   double linear(double channel) {
@@ -299,7 +299,7 @@ Widget _wrapScreen(
     theme: AppTheme.light(),
     darkTheme: AppTheme.dark(),
     themeMode: themeMode,
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    localizationsDelegates: appLocalizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
     home: Scaffold(body: SafeArea(child: child)),
   );

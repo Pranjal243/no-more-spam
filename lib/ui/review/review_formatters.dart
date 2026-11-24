@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../analysis/analysis_models.dart';
 import '../../analysis/sender_category.dart';
