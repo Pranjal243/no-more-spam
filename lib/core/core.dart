@@ -5,4 +5,5 @@ export 'models/provider_capabilities.dart';
 export 'models/provider_credentials.dart';
 export 'models/sync_state.dart';
 export 'models/unsubscribe_method.dart';
+export 'models/unsubscribe_record.dart';
 export 'theme/app_theme.dart';

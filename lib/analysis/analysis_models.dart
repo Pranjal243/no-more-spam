@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../core/models/unsubscribe_method.dart';
+import '../core/models/unsubscribe_record.dart';
 import '../data/local_sync_state_store.dart';
 import 'header_parsing.dart';
 import 'sender_category.dart';
@@ -40,6 +41,7 @@ final class SenderAnalysis {
     this.displayName,
     this.matchedSignals = const <String>[],
     this.userCategoryOverride,
+    this.unsubscribeRecord = UnsubscribeRecord.none,
   });
 
   /// Canonical grouping key (`list:<listId>`, `domain:<domain>`, or address).
@@ -87,6 +89,9 @@ final class SenderAnalysis {
   /// Weighted contribution used to rank the noisiest senders.
   final double noiseContribution;
 
+  /// Unsubscribe status of this sender (stored locally, no URLs).
+  final UnsubscribeRecord unsubscribeRecord;
+
   /// Preferred unsubscribe method (`oneClick` > `https` > `mailto` > `none`).
   UnsubscribeMethod get unsubscribeMethod => unsubscribeInfo.bestMethod;
 
@@ -105,6 +110,7 @@ final class SenderAnalysis {
     SenderCategory? userCategoryOverride,
     bool clearUserCategoryOverride = false,
     double? noiseContribution,
+    UnsubscribeRecord? unsubscribeRecord,
   }) {
     return SenderAnalysis(
       senderKey: senderKey,
@@ -124,6 +130,7 @@ final class SenderAnalysis {
           ? null
           : (userCategoryOverride ?? this.userCategoryOverride),
       noiseContribution: noiseContribution ?? this.noiseContribution,
+      unsubscribeRecord: unsubscribeRecord ?? this.unsubscribeRecord,
     );
   }
 
@@ -148,6 +155,7 @@ final class SenderAnalysis {
       category: detectedCategory,
       categoryConfidence: confidence,
       userCategoryOverride: userCategoryOverride,
+      unsubscribe: unsubscribeRecord,
     );
   }
 }

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import '../core/models/message_header.dart';
 import '../core/models/unsubscribe_method.dart';
+import '../core/models/unsubscribe_record.dart';
 import '../data/local_sync_state_store.dart';
 import 'analysis_models.dart';
 import 'header_parsing.dart';
@@ -144,8 +145,14 @@ final class InboxAnalysisEngine {
       await aggregateStore.saveAll(merged.aggregates);
       return merged;
     }
-    await aggregateStore.saveAll(result.aggregates);
-    return result;
+    final carried = withUnsubscribeRecords(result, <String, UnsubscribeRecord>{
+      for (final aggregate in existing)
+        if (aggregate.unsubscribe.status != UnsubscribeStatus.none)
+          (aggregate.senderKey ?? aggregate.senderAddress).trim().toLowerCase():
+              aggregate.unsubscribe,
+    });
+    await aggregateStore.saveAll(carried.aggregates);
+    return carried;
   }
 
   /// Merges [fresh] aggregates (from newly synced headers only) into
@@ -219,6 +226,10 @@ final class InboxAnalysisEngine {
             : previous.categoryConfidence,
         userCategoryOverride:
             previous.userCategoryOverride ?? incoming.userCategoryOverride,
+        unsubscribe: (previous.unsubscribe.status != UnsubscribeStatus.none
+                ? previous.unsubscribe
+                : incoming.unsubscribe)
+            .withMailReceivedAt(last),
       );
     }
     return merged.values.toList(growable: false);
@@ -339,6 +350,7 @@ final class InboxAnalysisEngine {
           detectedCategory: aggregate.category,
           confidence: aggregate.categoryConfidence,
           userCategoryOverride: aggregate.userCategoryOverride,
+          unsubscribeRecord: aggregate.unsubscribe,
           noiseContribution: 0,
         ),
       );
@@ -349,6 +361,33 @@ final class InboxAnalysisEngine {
       senders: senderAnalyses,
       ranInIsolate: false,
       analyzedAt: resolvedAt,
+    );
+  }
+
+  /// Applies unsubscribe [records] (keyed by lower-cased sender key) to
+  /// [current] and flags senders whose mail arrived after the request as
+  /// [UnsubscribeStatus.stillReceiving].
+  static InboxAnalysisResult withUnsubscribeRecords(
+    InboxAnalysisResult current,
+    Map<String, UnsubscribeRecord> records,
+  ) {
+    if (records.isEmpty) {
+      return current;
+    }
+    final updatedSenders = <SenderAnalysis>[
+      for (final sender in current.senders)
+        if (records[sender.senderKey.toLowerCase()] case final record?)
+          sender.copyWith(
+            unsubscribeRecord: record.withMailReceivedAt(sender.lastSeen),
+          )
+        else
+          sender,
+    ];
+    return _finalizeResult(
+      totalMessages: current.totalMessages,
+      senders: updatedSenders,
+      ranInIsolate: current.ranInIsolate,
+      analyzedAt: current.analyzedAt,
     );
   }
 

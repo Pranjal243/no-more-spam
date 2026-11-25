@@ -7,6 +7,7 @@ import '../analysis/header_parsing.dart';
 import '../analysis/sender_category.dart';
 import '../core/models/sync_state.dart';
 import '../core/models/unsubscribe_method.dart';
+import '../core/models/unsubscribe_record.dart';
 import 'sync_state_repository.dart';
 
 /// Persisted per-sender metadata aggregate (never stores subjects or bodies).
@@ -30,6 +31,7 @@ final class SenderAggregate {
     this.category = SenderCategory.other,
     this.categoryConfidence = 0.0,
     this.userCategoryOverride,
+    this.unsubscribe = UnsubscribeRecord.none,
   });
 
   /// Deserializes a [SenderAggregate] from JSON.
@@ -58,6 +60,7 @@ final class SenderAggregate {
       categoryConfidence:
           (json['categoryConfidence'] as num?)?.toDouble() ?? 0.0,
       userCategoryOverride: _parseCategory(rawOverride),
+      unsubscribe: UnsubscribeRecord.fromJson(json['unsubscribe']),
     );
   }
 
@@ -113,6 +116,9 @@ final class SenderAggregate {
   /// Optional user-selected local category override.
   final SenderCategory? userCategoryOverride;
 
+  /// Unsubscribe status, method, reason and request time (no URLs).
+  final UnsubscribeRecord unsubscribe;
+
   /// Effective category respecting any local [userCategoryOverride].
   SenderCategory get effectiveCategory => userCategoryOverride ?? category;
 
@@ -135,6 +141,7 @@ final class SenderAggregate {
     double? categoryConfidence,
     SenderCategory? userCategoryOverride,
     bool clearUserCategoryOverride = false,
+    UnsubscribeRecord? unsubscribe,
   }) {
     return SenderAggregate(
       senderAddress: senderAddress ?? this.senderAddress,
@@ -156,6 +163,7 @@ final class SenderAggregate {
       userCategoryOverride: clearUserCategoryOverride
           ? null
           : (userCategoryOverride ?? this.userCategoryOverride),
+      unsubscribe: unsubscribe ?? this.unsubscribe,
     );
   }
 
@@ -179,6 +187,8 @@ final class SenderAggregate {
         'categoryConfidence': categoryConfidence,
         if (userCategoryOverride != null)
           'userCategoryOverride': userCategoryOverride!.name,
+        if (unsubscribe.status != UnsubscribeStatus.none)
+          'unsubscribe': unsubscribe.toJson(),
       };
 
   /// JSON keys of full unsubscribe targets written by builds before
@@ -245,7 +255,8 @@ final class SenderAggregate {
         other.unsubscribeHost == unsubscribeHost &&
         other.category == category &&
         other.categoryConfidence == categoryConfidence &&
-        other.userCategoryOverride == userCategoryOverride;
+        other.userCategoryOverride == userCategoryOverride &&
+        other.unsubscribe == unsubscribe;
   }
 
   @override
@@ -266,6 +277,7 @@ final class SenderAggregate {
         category,
         categoryConfidence,
         userCategoryOverride,
+        unsubscribe,
       );
 }
 

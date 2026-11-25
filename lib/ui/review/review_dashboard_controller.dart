@@ -11,6 +11,7 @@ import '../../core/models/message_header.dart';
 import '../../core/models/provider_credentials.dart';
 import '../../core/models/sync_state.dart';
 import '../../core/models/unsubscribe_method.dart';
+import '../../core/models/unsubscribe_record.dart';
 import '../../data/app_local_data_store.dart';
 import '../../data/local_sync_state_store.dart';
 import '../../data/secure_credential_store.dart';
@@ -947,6 +948,43 @@ final class ReviewDashboardController extends ChangeNotifier {
     final store = _aggregateStore ?? (await _resolveStores()).aggregateStore;
     if (store != null) {
       await store.saveAll(nextResult.aggregates);
+    }
+  }
+
+  /// Senders that sent mail after an unsubscribe request (found by a scan).
+  List<SenderAnalysis> get stillReceivingSenders => <SenderAnalysis>[
+        for (final sender in senders)
+          if (sender.unsubscribeRecord.status ==
+              UnsubscribeStatus.stillReceiving)
+            sender,
+      ];
+
+  /// Applies unsubscribe [records] (keyed by sender key) and saves them
+  /// through the aggregate store. Senders that were asked to stop leave the
+  /// unsubscribe selection; senders that need attention stay selected.
+  Future<void> recordUnsubscribeOutcomes(
+    Map<String, UnsubscribeRecord> records,
+  ) async {
+    final current = _result;
+    if (current == null || records.isEmpty) {
+      return;
+    }
+    final next = InboxAnalysisEngine.withUnsubscribeRecords(current, {
+      for (final entry in records.entries) entry.key.toLowerCase(): entry.value,
+    });
+    _result = next;
+    for (final entry in records.entries) {
+      if (entry.value.wasRequested &&
+          selectionFor(entry.key) == SenderSelectionState.unsubscribe) {
+        _selections.remove(entry.key);
+      }
+    }
+    _invalidateCache();
+    notifyListeners();
+
+    final store = _aggregateStore ?? (await _resolveStores()).aggregateStore;
+    if (store != null) {
+      await store.saveAll(next.aggregates);
     }
   }
 
