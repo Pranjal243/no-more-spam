@@ -208,8 +208,10 @@ void main() {
       source.bySender.addAll(<String, Object? Function()>{
         'oneclick': () => _oneClickTo(serverUrl('/ok')),
         'rejected': () => _oneClickTo(serverUrl('/fail')),
-        'link': () => _parsed('<https://links.shop.example/u?u=$_recipientTag>'),
-        'email': () => _parsed('<mailto:unsub-$_recipientTag@lists.mail.example>'),
+        'link': () =>
+            _parsed('<https://links.shop.example/u?u=$_recipientTag>'),
+        'email': () =>
+            _parsed('<mailto:unsub-$_recipientTag@lists.mail.example>'),
         'gone': () => null,
         'nooption': () => ParsedUnsubscribe.none,
         'offline': () => const SocketException('offline'),
