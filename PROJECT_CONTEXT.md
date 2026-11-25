@@ -34,7 +34,7 @@ Last reviewed: 2026-11-24, against `main` at `4ceedfb` (PR #6 merged). Step numb
 | 3 | Guided setup wizard & finish/clean-up | Done | Data-driven Gmail/Yahoo/iCloud guides, email validation and domain-mismatch hint, "Signing in as" with Edit, clearer `AuthFailed` copy, Finish screen that wipes credentials and local data. Verified on the iOS simulator with a real Gmail account. |
 | 4 | Local analysis engine | Done | Isolate-based grouping (`List-Id` + domain), RFC 2047/8058 parsing, deterministic categories, Noise Score. The debug-only scan inspector was removed when the integrated scan flow landed (`251d423`). |
 | 5 | Free Scan Summary & Review dashboard | Done (in review) | Scan Summary, Review dashboard (tabs, search, sort, editable category), per-sender Still receiving / Delete my account placeholders, per-category Keep 1–2 + bulk-select with sticky counts (selection in memory only), credential-gated scan with progress/Cancel and localized no-results/offline/expired/no-mailbox/load-failed states. Incremental IMAP sync from the saved checkpoint (merge into saved aggregates; full re-scan after UIDVALIDITY change or a new connection). Phone-sized header, no overflow up to 200% text, WCAG AA contrast and 48dp tap targets tested in light and dark. "Wipe local data" now really deletes saved aggregates. |
-| 6 | Unsubscribe execution & still-receiving | Not started | Only the "Still receiving" placeholder buttons and the selection hand-off exist. |
+| 6 | Unsubscribe execution & still-receiving | Done (in review) | Storage audit first: unsubscribe URLs and per-recipient sender addresses are no longer stored (method + host / domain only; existing files migrated), data is kept out of iOS backups and Android backup/device transfer, and is saved only when iOS confirms protection (else memory-only for the session). Execution: confirmation sheet, fresh headers per sender over read-only IMAP, RFC 8058 one-click (HTTPS, ≤3 redirects, no cookies or identifying headers), otherwise in-app browser link or prefilled email, per-sender status (Pending / Requested / Opened / Needs attention / Still receiving) stored locally, Still receiving view with Scan again. |
 | 7 | Account-deletion guides & guide site | Not started | Only the "Delete my account" placeholder buttons exist; no `deletion-guides.json` yet. |
 | 8 | Privacy docs | Not started | Privacy rules live in this file and the README only; no privacy policy or data-flow docs. |
 | 9 | In-app purchases | Not started | Pricing shape recorded in D-003; no billing code. |
@@ -48,8 +48,36 @@ Last reviewed: 2026-11-24, against `main` at `4ceedfb` (PR #6 merged). Step numb
 - **AI Studio web scaffolding:** removed on 2026-11-24 (`package.json`, `vite.config.ts`, `tsconfig.json`, `index.html`, `metadata.json`, `src/`). Full-history gitleaks scan found no leaks; the only committed `.env.example` held template placeholders.
 - **Step 5 follow-ups (owner to decide):** each sender card is tall on phones (~430px, five actions); the 1–2 keep limit is a recommendation, not enforced; the first full scan covers the last 30 days (`ImapReaderService.defaultSinceDays`), and incremental syncs extend history from there.
 - **On-device AI hook:** `OnDeviceAiAdapter` exists but is disabled by default with no implementation. Any future implementation must run fully on-device (Rule 3).
+- **Step 6 follow-ups (owner to decide):** Still receiving flags any mail dated after the request (no grace period; senders may legally take days to process a request); the free-tier cap hook (`UnsubscribeQuota`) is unlimited until Step 9; the one-click client allows plain HTTP to loopback only behind a `@visibleForTesting` switch used by its tests.
 - **Step numbering:** an earlier revision of this table (from `251d423`) used a different Steps 6–11 order (still-receiving as Step 6, unsubscribe as Step 8, no privacy-docs step). The table above follows the owner's plan; the Decisions Log below still uses some of the older step references.
 - **Dependabot:** PR #5 (setup-java 4 → 6) is open; checkout, upload-artifact, gitleaks-action and flutter_lints bumps exist as branches.
+
+## Local Data & Storage Privacy
+
+What the app stores on the device (since Step 6):
+
+| Where | Fields |
+| --- | --- |
+| `inbox_reset_state.json`, `syncStates` | provider id, account id (empty), folder, UIDVALIDITY, last synced UID, last synced time |
+| `inbox_reset_state.json`, `senderAggregates` | sender address (domain only when the local part is per-recipient, except at consumer mail domains), display name, grouping key, domain, List-Id, message count, first/last seen, emails per month, has-unsubscribe flags, unsubscribe method, unsubscribe **host** only, category, confidence, user category, unsubscribe record (status, request time, method, reason code, HTTP status) |
+| `inbox_reset_wizard_progress.json` | provider guide id, step number |
+| Keychain (`first_unlock_this_device`) / Android Keystore | email, app password, host, port |
+
+Never stored: subjects, bodies, full unsubscribe URLs or mailto addresses (fetched fresh per unsubscribe and kept in memory only for that action), per-recipient sender addresses.
+
+- **iOS:** the app-support directory and its files are excluded from backups (`NSURLIsExcludedFromBackupKey`) and set to `NSFileProtectionCompleteUntilFirstUserAuthentication` (`AppDelegate.swift`, channel `com.offlist.app/local_file_protection`). Sender data is written only if iOS confirms both and a device passcode is set; otherwise the app runs in **memory-only mode** (results for the session, nothing written, notice: "Set a device passcode so results can be saved between launches").
+- **Android:** `allowBackup="false"` plus `data_extraction_rules.xml` excluding every domain from cloud backup and device-to-device transfer.
+- **Simulator:** it has no passcode, so the app is memory-only there. A debug build may persist with `flutter run --dart-define=OFFLIST_SIMULATOR_STORAGE_OVERRIDE=true` (ignored on devices and in release builds).
+
+### Verifying protection on a physical iPhone
+1. With a passcode set: install a debug build (`flutter run -d <iPhone>`), connect a test mailbox and scan. No memory-only notice should appear; results are still there after force-quitting and reopening the app.
+2. Remove the passcode (Settings > Face ID & Passcode > Turn Passcode Off), relaunch the app and scan again: the memory-only notice appears and results are gone after the next relaunch.
+3. In Xcode: Window > Devices and Simulators > the iPhone > the app > Download Container. In the container, `Library/Application Support/inbox_reset_state.json` exists only after step 1, contains no `://` and no subjects. To confirm backup exclusion on the device itself, run the app from Xcode and, paused in the debugger, evaluate `po try! URL(fileURLWithPath: NSHomeDirectory() + "/Library/Application Support").resourceValues(forKeys: [.isExcludedFromBackupKey])`, then `po try! FileManager.default.attributesOfItem(atPath: NSHomeDirectory() + "/Library/Application Support")[.protectionKey]`. Expect `true` and `NSFileProtectionCompleteUntilFirstUserAuthentication`.
+4. Optional: make an encrypted Finder/iTunes backup and check that the app's Application Support files are not in it (for example with a backup browser).
+
+### Test data hygiene
+- Fixtures, tests and screenshots use the fake mailbox only (`*.example` domains). Never commit real mailbox data.
+- To wipe local test data on the simulator: in the app, Finish > "Wipe local credentials & data"; or remove the app with `xcrun simctl uninstall booted com.offlist.app` (deletes its container, including any data file). A full reset is `xcrun simctl erase <device-id>` (all apps and data on that simulator).
 
 ## Continuous Integration (GitHub Actions)
 

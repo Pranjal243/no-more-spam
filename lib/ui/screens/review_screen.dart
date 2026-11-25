@@ -5,12 +5,15 @@ import 'package:material_ui/material_ui.dart';
 import '../../analysis/analysis_models.dart';
 import '../../analysis/inbox_analysis_engine.dart';
 import '../../analysis/sender_category.dart';
+import '../../core/models/unsubscribe_record.dart';
 import '../../data/local_sync_state_store.dart';
 import '../../l10n/app_localizations.dart';
+import '../../unsubscribe/unsubscribe_session.dart';
 import '../review/review_dashboard_controller.dart';
 import '../review/review_formatters.dart';
 import '../review/review_loading_skeleton.dart';
 import 'scan_summary_screen.dart';
+import 'unsubscribe_flow.dart';
 
 typedef _CategoryChoice = ({bool reset, SenderCategory? category});
 
@@ -27,6 +30,7 @@ class ReviewScreen extends StatefulWidget {
     this.onOpenDeletionGuide,
     this.onProceedUnsubscribe,
     this.onOpenConnect,
+    this.unsubscribeSessionFactory,
     super.key,
   });
 
@@ -42,17 +46,25 @@ class ReviewScreen extends StatefulWidget {
   /// Optional callback invoked when the user triggers a local scan.
   final Future<void> Function()? onScanRequested;
 
-  /// Prominent entry point opening Step 6 (Still receiving alerts).
+  /// Overrides the built-in Still receiving view.
   final VoidCallback? onOpenStillReceiving;
 
   /// Prominent entry point opening Step 7 (Account-deletion guides).
   final void Function(SenderAnalysis? sender)? onOpenDeletionGuide;
 
-  /// Optional hand-off invoked with selected senders for Step 8 execution.
+  /// Overrides the built-in confirm-and-unsubscribe flow.
   final void Function(List<SenderAnalysis> selected)? onProceedUnsubscribe;
 
   /// Optional callback returning to Connect when credentials expire.
   final VoidCallback? onOpenConnect;
+
+  /// Builds the unsubscribe batch; tests inject fakes. Defaults to fresh
+  /// headers over read-only IMAP and real one-click/link/mail handling.
+  @visibleForTesting
+  final Future<UnsubscribeSession> Function(
+    List<SenderAnalysis> senders,
+    Future<void> Function(Map<String, UnsubscribeRecord> records) onRecords,
+  )? unsubscribeSessionFactory;
 
   @override
   State<ReviewScreen> createState() => _ReviewScreenState();
@@ -154,14 +166,20 @@ class _ReviewScreenState extends State<ReviewScreen>
     await _controller.scanInbox();
   }
 
-  void _handleStillReceiving() {
+  void _handleStillReceiving([SenderAnalysis? sender]) {
     final callback = widget.onOpenStillReceiving;
     if (callback != null) {
       callback();
       return;
     }
-    final l10n = AppLocalizations.of(context);
-    _showNotice(l10n.reviewStillReceivingPlaceholder);
+    unawaited(
+      showStillReceivingSheet(
+        context,
+        controller: _controller,
+        focus: sender,
+        onRescan: () => _controller.scanInbox(isFirstScan: false),
+      ),
+    );
   }
 
   void _handleDeleteAccount([SenderAnalysis? sender]) {
@@ -174,7 +192,7 @@ class _ReviewScreenState extends State<ReviewScreen>
     _showNotice(l10n.reviewDeleteAccountPlaceholder);
   }
 
-  void _handleProceedUnsubscribe() {
+  Future<void> _handleProceedUnsubscribe() async {
     final selected = _controller.selectedToUnsubscribeSenders;
     if (selected.isEmpty) {
       return;
@@ -184,8 +202,36 @@ class _ReviewScreenState extends State<ReviewScreen>
       callback(selected);
       return;
     }
-    final l10n = AppLocalizations.of(context);
-    _showNotice(l10n.reviewNoExecutionNotice(selected.length));
+    final confirmed = await showUnsubscribeConfirmation(context, selected);
+    if (!confirmed || !mounted) {
+      return;
+    }
+    final factory = widget.unsubscribeSessionFactory ?? _defaultSession;
+    final session = await factory(
+      selected,
+      _controller.recordUnsubscribeOutcomes,
+    );
+    if (!mounted) {
+      session.dispose();
+      return;
+    }
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => UnsubscribeResultsPage(session: session),
+      ),
+    );
+  }
+
+  Future<UnsubscribeSession> _defaultSession(
+    List<SenderAnalysis> senders,
+    Future<void> Function(Map<String, UnsubscribeRecord>) onRecords,
+  ) async {
+    return UnsubscribeSession(
+      senders: senders,
+      source: await _controller.createFreshUnsubscribeSource(),
+      onRecords: onRecords,
+    );
   }
 
   void _showNotice(String message) {
@@ -292,6 +338,19 @@ class _ReviewScreenState extends State<ReviewScreen>
 
   @override
   Widget build(BuildContext context) {
+    final stage = _buildStage(context);
+    if (!_controller.isMemoryOnlyStorage) {
+      return stage;
+    }
+    return Column(
+      children: <Widget>[
+        const _MemoryOnlyNotice(),
+        Expanded(child: stage),
+      ],
+    );
+  }
+
+  Widget _buildStage(BuildContext context) {
     switch (_controller.stage) {
       case ReviewFlowStage.loading:
         return ReviewLoadingSkeleton(
@@ -511,7 +570,7 @@ class _ReviewScreenState extends State<ReviewScreen>
                         onEditCategory: () {
                           unawaited(_openCategoryPicker(sender));
                         },
-                        onStillReceiving: _handleStillReceiving,
+                        onStillReceiving: () => _handleStillReceiving(sender),
                         onDeleteAccount: () => _handleDeleteAccount(sender),
                       );
                     },
@@ -525,7 +584,7 @@ class _ReviewScreenState extends State<ReviewScreen>
           keepCount: _controller.keepCount,
           scheme: scheme,
           onClear: _controller.clearUnsubscribeSelections,
-          onProceed: _handleProceedUnsubscribe,
+          onProceed: () => unawaited(_handleProceedUnsubscribe()),
         ),
       ],
     );
@@ -1506,6 +1565,15 @@ class _SenderDashboardCard extends StatelessWidget {
                 _MetaBadge(text: rateText, scheme: scheme),
                 _MetaBadge(text: lastSeenText, scheme: scheme),
                 _MetaBadge(text: unsubText, scheme: scheme),
+                if (sender.unsubscribeRecord.status != UnsubscribeStatus.none)
+                  _MetaBadge(
+                    key: Key('sender_unsub_status_${sender.senderKey}'),
+                    text: unsubscribeStatusWithDate(
+                      l10n,
+                      sender.unsubscribeRecord,
+                    ),
+                    scheme: scheme,
+                  ),
               ],
             ),
             const SizedBox(height: 12),
@@ -1604,6 +1672,7 @@ class _MetaBadge extends StatelessWidget {
   const _MetaBadge({
     required this.text,
     required this.scheme,
+    super.key,
   });
 
   final String text;
@@ -1759,15 +1828,65 @@ class _StickySelectionBar extends StatelessWidget {
                     ),
                   ],
                 )
-              : Row(
+              // One line when it fits; otherwise the buttons move below
+              // the counts (for example: three selected on a narrow phone).
+              : OverflowBar(
+                  spacing: 8,
+                  overflowSpacing: 8,
+                  alignment: MainAxisAlignment.spaceBetween,
                   children: <Widget>[
-                    Expanded(child: counts),
-                    for (final button in buttons) ...<Widget>[
-                      const SizedBox(width: 8),
-                      button,
-                    ],
+                    counts,
+                    // A Wrap never overflows, even when text measurement
+                    // rounds a pixel wider than the bar decided.
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      alignment: WrapAlignment.end,
+                      children: buttons,
+                    ),
                   ],
                 ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Results are kept for this session only (the device cannot protect them on
+/// disk, for example because no passcode is set).
+class _MemoryOnlyNotice extends StatelessWidget {
+  const _MemoryOnlyNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      child: Material(
+        key: const Key('review_memory_only_notice'),
+        color: scheme.secondaryContainer,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            children: <Widget>[
+              Icon(
+                Icons.lock_clock_outlined,
+                color: scheme.onSecondaryContainer,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  l10n.reviewMemoryOnlyNotice,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSecondaryContainer,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

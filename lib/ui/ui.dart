@@ -10,4 +10,5 @@ export 'screens/guide_wizard_screen.dart';
 export 'screens/provider_tiles_screen.dart';
 export 'screens/review_screen.dart';
 export 'screens/scan_summary_screen.dart';
+export 'screens/unsubscribe_flow.dart';
 export 'shell/app_shell.dart';

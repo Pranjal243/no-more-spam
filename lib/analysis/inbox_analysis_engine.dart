@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import '../core/models/message_header.dart';
 import '../core/models/unsubscribe_method.dart';
+import '../core/models/unsubscribe_record.dart';
 import '../data/local_sync_state_store.dart';
 import 'analysis_models.dart';
 import 'header_parsing.dart';
@@ -144,8 +145,14 @@ final class InboxAnalysisEngine {
       await aggregateStore.saveAll(merged.aggregates);
       return merged;
     }
-    await aggregateStore.saveAll(result.aggregates);
-    return result;
+    final carried = withUnsubscribeRecords(result, <String, UnsubscribeRecord>{
+      for (final aggregate in existing)
+        if (aggregate.unsubscribe.status != UnsubscribeStatus.none)
+          (aggregate.senderKey ?? aggregate.senderAddress).trim().toLowerCase():
+              aggregate.unsubscribe,
+    });
+    await aggregateStore.saveAll(carried.aggregates);
+    return carried;
   }
 
   /// Merges [fresh] aggregates (from newly synced headers only) into
@@ -211,16 +218,18 @@ final class InboxAnalysisEngine {
             previous.hasListUnsubscribe || incoming.hasListUnsubscribe,
         hasOneClickUnsubscribe: unsubSource.hasOneClickUnsubscribe,
         unsubscribeMethod: unsubSource.unsubscribeMethod,
-        unsubscribeUrl:
-            unsubSource.unsubscribeUrl ?? unsubFallback.unsubscribeUrl,
-        unsubscribeMailto:
-            unsubSource.unsubscribeMailto ?? unsubFallback.unsubscribeMailto,
+        unsubscribeHost:
+            unsubSource.unsubscribeHost ?? unsubFallback.unsubscribeHost,
         category: useIncomingCategory ? incoming.category : previous.category,
         categoryConfidence: useIncomingCategory
             ? incoming.categoryConfidence
             : previous.categoryConfidence,
         userCategoryOverride:
             previous.userCategoryOverride ?? incoming.userCategoryOverride,
+        unsubscribe: (previous.unsubscribe.status != UnsubscribeStatus.none
+                ? previous.unsubscribe
+                : incoming.unsubscribe)
+            .withMailReceivedAt(last),
       );
     }
     return merged.values.toList(growable: false);
@@ -313,20 +322,14 @@ final class InboxAnalysisEngine {
             listId: listId,
             address: parsedIdentity.address,
           );
-      final httpsUri = aggregate.unsubscribeUrl == null
-          ? null
-          : Uri.tryParse(aggregate.unsubscribeUrl!);
-      final mailtoUri = aggregate.unsubscribeMailto == null
-          ? null
-          : Uri.tryParse(aggregate.unsubscribeMailto!);
-
       final isOneClick = aggregate.hasOneClickUnsubscribe ||
           aggregate.unsubscribeMethod == UnsubscribeMethod.oneClick;
+      // Only the method and host are stored; full targets are fetched fresh
+      // from the mailbox when the user unsubscribes.
       final unsubInfo = ParsedUnsubscribe(
         bestMethod: aggregate.unsubscribeMethod,
-        httpsUrls: httpsUri == null ? const <Uri>[] : <Uri>[httpsUri],
-        mailtoUris: mailtoUri == null ? const <Uri>[] : <Uri>[mailtoUri],
         hasOneClickPost: isOneClick,
+        knownHost: aggregate.unsubscribeHost,
       );
 
       final lastSeen = aggregate.lastReceivedAt.toUtc();
@@ -347,6 +350,7 @@ final class InboxAnalysisEngine {
           detectedCategory: aggregate.category,
           confidence: aggregate.categoryConfidence,
           userCategoryOverride: aggregate.userCategoryOverride,
+          unsubscribeRecord: aggregate.unsubscribe,
           noiseContribution: 0,
         ),
       );
@@ -357,6 +361,33 @@ final class InboxAnalysisEngine {
       senders: senderAnalyses,
       ranInIsolate: false,
       analyzedAt: resolvedAt,
+    );
+  }
+
+  /// Applies unsubscribe [records] (keyed by lower-cased sender key) to
+  /// [current] and flags senders whose mail arrived after the request as
+  /// [UnsubscribeStatus.stillReceiving].
+  static InboxAnalysisResult withUnsubscribeRecords(
+    InboxAnalysisResult current,
+    Map<String, UnsubscribeRecord> records,
+  ) {
+    if (records.isEmpty) {
+      return current;
+    }
+    final updatedSenders = <SenderAnalysis>[
+      for (final sender in current.senders)
+        if (records[sender.senderKey.toLowerCase()] case final record?)
+          sender.copyWith(
+            unsubscribeRecord: record.withMailReceivedAt(sender.lastSeen),
+          )
+        else
+          sender,
+    ];
+    return _finalizeResult(
+      totalMessages: current.totalMessages,
+      senders: updatedSenders,
+      ranInIsolate: current.ranInIsolate,
+      analyzedAt: current.analyzedAt,
     );
   }
 
@@ -573,7 +604,8 @@ InboxAnalysisResult _analyzeHeaders({
 
     final mergedUnsubscribe = mergeParsedUnsubscribe(group.unsubscribeEntries);
     final classification = analyzer.classifyWithConfidence(group.headers);
-    final primaryAddress = group.latestAddress ?? '';
+    // Per-recipient (tokenised) addresses are reduced to their domain.
+    final primaryAddress = privacySafeSenderAddress(group.latestAddress ?? '');
 
     var override = overrides[group.senderKey.toLowerCase()];
     if (override == null && group.senderDomain.isNotEmpty) {
@@ -610,7 +642,14 @@ InboxAnalysisResult _analyzeHeaders({
         firstSeen: firstSeen,
         lastSeen: lastSeen,
         emailsPerMonth: emailsPerMonth,
-        unsubscribeInfo: mergedUnsubscribe,
+        // Keep only the method and host in analysis results: full targets
+        // often carry per-user tokens and are re-read from fresh headers
+        // only when the user unsubscribes.
+        unsubscribeInfo: ParsedUnsubscribe(
+          bestMethod: mergedUnsubscribe.bestMethod,
+          hasOneClickPost: mergedUnsubscribe.hasOneClickPost,
+          knownHost: mergedUnsubscribe.targetHost,
+        ),
         detectedCategory: classification.category,
         confidence: classification.confidence,
         matchedSignals: classification.matchedSignals,

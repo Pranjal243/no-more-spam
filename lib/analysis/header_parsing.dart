@@ -33,6 +33,7 @@ final class ParsedUnsubscribe {
     this.httpsUrls = const <Uri>[],
     this.mailtoUris = const <Uri>[],
     this.hasOneClickPost = false,
+    this.knownHost,
   });
 
   /// Empty result when no valid `List-Unsubscribe` header exists.
@@ -63,7 +64,42 @@ final class ParsedUnsubscribe {
 
   /// Whether RFC 8058 one-click unsubscribe is supported.
   bool get isOneClick => bestMethod == UnsubscribeMethod.oneClick;
+
+  /// Host restored from storage when the full targets are no longer known.
+  final String? knownHost;
+
+  /// Host of the preferred unsubscribe target: the `https` host, or the mail
+  /// domain for `mailto`. The only part of a target that may be persisted or
+  /// shown: full URLs and addresses often carry per-user tokens.
+  String? get targetHost {
+    final known = knownHost;
+    if (known != null && known.isNotEmpty) {
+      return known;
+    }
+    final httpsHost = primaryHttpsUrl?.host;
+    final mailHost = unsubscribeMailtoDomain(primaryMailtoUri);
+    if (bestMethod == UnsubscribeMethod.mailto) {
+      return mailHost ?? _nonEmptyLower(httpsHost);
+    }
+    return _nonEmptyLower(httpsHost) ?? mailHost;
+  }
 }
+
+/// Lower-cased domain of a `mailto:` unsubscribe [uri] (never the address).
+String? unsubscribeMailtoDomain(Uri? uri) {
+  if (uri == null) {
+    return null;
+  }
+  final address = Uri.decodeComponent(uri.path);
+  final at = address.lastIndexOf('@');
+  if (at < 0 || at == address.length - 1) {
+    return null;
+  }
+  return address.substring(at + 1).toLowerCase();
+}
+
+String? _nonEmptyLower(String? value) =>
+    value == null || value.isEmpty ? null : value.toLowerCase();
 
 final RegExp _encodedWordPattern = RegExp(
   r'=\?([A-Za-z0-9\-_]+)\?([BbQq])\?([^?\s]*)\?=',
@@ -478,4 +514,105 @@ String _stripQuotes(String value) {
     result = result.substring(1, result.length - 1).trim();
   }
   return result.replaceAll(r'\"', '"').replaceAll(r'\\', r'\');
+}
+
+/// Consumer mailbox domains, where the full address identifies one person
+/// and is therefore kept as is. Regional variants are matched by prefix.
+const Set<String> consumerMailDomains = <String>{
+  'gmail.com',
+  'googlemail.com',
+  'yahoo.com',
+  'ymail.com',
+  'rocketmail.com',
+  'outlook.com',
+  'hotmail.com',
+  'live.com',
+  'msn.com',
+  'icloud.com',
+  'me.com',
+  'mac.com',
+  'aol.com',
+  'proton.me',
+  'protonmail.com',
+  'pm.me',
+  'gmx.com',
+  'gmx.net',
+  'gmx.de',
+  'web.de',
+  'mail.com',
+  'zoho.com',
+  'fastmail.com',
+  'hey.com',
+  'tutanota.com',
+  'yandex.com',
+  'yandex.ru',
+  'qq.com',
+  '163.com',
+  '126.com',
+  'naver.com',
+};
+
+const List<String> _consumerMailPrefixes = <String>[
+  'yahoo.',
+  'hotmail.',
+  'outlook.',
+  'live.',
+  'gmx.',
+  'yandex.',
+];
+
+/// Whether [domain] is a consumer mailbox provider (see
+/// [consumerMailDomains]).
+bool isConsumerMailDomain(String domain) {
+  final normalized = domain.trim().toLowerCase();
+  if (consumerMailDomains.contains(normalized)) {
+    return true;
+  }
+  return _consumerMailPrefixes.any(normalized.startsWith);
+}
+
+final RegExp _longDigitRun = RegExp(r'\d{6,}');
+final RegExp _longHexRun = RegExp('[0-9a-f]{12,}', caseSensitive: false);
+final RegExp _bounceStylePrefix = RegExp(
+  r'^(?:bounces?|return|returns|reply|replies)(?:[-_.=+]|\d)[A-Za-z0-9]',
+  caseSensitive: false,
+);
+
+/// Whether an address local part looks tokenised (per-recipient): it carries
+/// a `+` tag, a long run of digits or hex, or starts with bounce / return /
+/// reply followed by a token.
+bool looksTokenisedLocalPart(String localPart) {
+  if (localPart.contains('+')) {
+    return true;
+  }
+  if (_longDigitRun.hasMatch(localPart)) {
+    return true;
+  }
+  for (final match in _longHexRun.allMatches(localPart)) {
+    final run = match.group(0)!;
+    // Mixed digits and letters: avoids flagging plain words.
+    if (run.contains(RegExp(r'\d')) &&
+        run.contains(RegExp('[a-f]', caseSensitive: false))) {
+      return true;
+    }
+  }
+  return _bounceStylePrefix.hasMatch(localPart);
+}
+
+/// The sender address that may be stored or shown.
+///
+/// Per-recipient addresses (see [looksTokenisedLocalPart]) at non-consumer
+/// domains are reduced to their domain; the display name is kept separately.
+/// Addresses at consumer mail domains are kept in full because there the
+/// address identifies an individual sender.
+String privacySafeSenderAddress(String address) {
+  final at = address.lastIndexOf('@');
+  if (at <= 0 || at == address.length - 1) {
+    return address;
+  }
+  final domain = address.substring(at + 1).toLowerCase();
+  if (isConsumerMailDomain(domain)) {
+    return address;
+  }
+  return looksTokenisedLocalPart(address.substring(0, at)) ? domain : address;
 }

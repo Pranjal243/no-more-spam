@@ -911,7 +911,8 @@ void main() {
       }
     });
 
-    testWidgets('shows coming-soon placeholders on sender cards', (
+    testWidgets(
+        'sender cards open Still receiving and the deletion placeholder', (
       tester,
     ) async {
       final controller = ReviewDashboardController(
@@ -932,13 +933,15 @@ void main() {
       await _scrollToSender(tester, stillBtn);
       await tester.tap(stillBtn);
       await tester.pumpAndSettle();
+      // Step 6: the per-sender button opens the Still receiving view with
+      // this sender's status.
+      expect(find.byKey(const Key('still_receiving_sheet')), findsOneWidget);
       expect(
-        find.text(
-          'Alerts for senders who keep emailing after you unsubscribe are '
-          'coming soon.',
-        ),
+        find.text("You haven't unsubscribed from this sender yet."),
         findsOneWidget,
       );
+      await tester.tapAt(const Offset(10, 10)); // Dismiss the sheet.
+      await tester.pumpAndSettle();
 
       final deleteBtn = find.byKey(
         const Key('sender_delete_btn_domain:chase.example'),

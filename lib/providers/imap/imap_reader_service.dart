@@ -5,6 +5,7 @@ import 'package:enough_mail/enough_mail.dart';
 
 import '../../core/errors/app_exception.dart';
 import '../../core/models/email_message.dart';
+import '../../core/models/message_header.dart';
 import '../../core/models/provider_capabilities.dart';
 import '../../core/models/provider_credentials.dart';
 import '../../core/models/sync_state.dart';
@@ -93,6 +94,14 @@ final class ImapReaderService implements EmailProvider {
   static const String _h2 = 'FROM SUBJECT DATE LIST-UNSUBSCRIBE ';
   static const String _h3 = 'LIST-UNSUBSCRIBE-POST LIST-ID PRECEDENCE)])';
   static const String _headerFetchCriteria = '$_h1$_h2$_h3';
+  static const String _unsubscribeHeaderCriteria =
+      '(UID BODY.PEEK[HEADER.FIELDS (FROM DATE LIST-ID LIST-UNSUBSCRIBE '
+      'LIST-UNSUBSCRIBE-POST)])';
+
+  /// Characters allowed in a sender search value (List-Id, domain or
+  /// address). Anything else is rejected rather than escaped, so no value can
+  /// change the IMAP command.
+  static final RegExp _safeSearchValue = RegExp(r'^[A-Za-z0-9._@+\-]{1,200}$');
 
   static const List<String> _imapMonths = <String>[
     'Jan',
@@ -434,6 +443,82 @@ final class ImapReaderService implements EmailProvider {
                 return null;
               }
               return _extractPlainTextBody(result.messages.first);
+            },
+          );
+        },
+      );
+    });
+  }
+
+  /// Fetches the unsubscribe headers (From, Date, List-Id, List-Unsubscribe,
+  /// List-Unsubscribe-Post) of the newest message from one sender, read-only
+  /// (`EXAMINE`, `UID SEARCH`, `BODY.PEEK`; no subject, no body).
+  ///
+  /// Matches by [listId] when given (`HEADER List-Id`), otherwise by [from]
+  /// (`FROM`, a domain or address). Returns `null` when nothing matches.
+  /// Throws [ArgumentError] for values outside the safe character set.
+  /// The result is meant to be used immediately and never stored.
+  Future<MessageHeader?> fetchLatestUnsubscribeHeaders({
+    String? listId,
+    String? from,
+    String folder = 'INBOX',
+    ImapConfig? configOverride,
+    CancellationToken? cancellationToken,
+  }) {
+    final String criteria;
+    if (listId != null && listId.isNotEmpty) {
+      if (!_safeSearchValue.hasMatch(listId)) {
+        throw ArgumentError('Unsupported List-Id value.');
+      }
+      criteria = 'HEADER List-Id "$listId"';
+    } else if (from != null && from.isNotEmpty) {
+      if (!_safeSearchValue.hasMatch(from)) {
+        throw ArgumentError('Unsupported sender value.');
+      }
+      criteria = 'FROM "$from"';
+    } else {
+      throw ArgumentError('A List-Id or sender is required.');
+    }
+
+    final config = configOverride ?? _requireConfig();
+    return _runExclusive(() {
+      return _withBackoff(
+        cancellationToken: cancellationToken,
+        operation: () {
+          return _withSession(
+            config,
+            (client) async {
+              cancellationToken?.throwIfCancelled();
+              final examined = await _examineFolder(client, folder);
+              if (examined.isReadWrite) {
+                throw _readWriteRejected;
+              }
+              _logProtocol('C: UID SEARCH <sender criteria>');
+              final searchResult = await _runCommand(
+                () => client.uidSearchMessages(
+                  searchCriteria: criteria,
+                  responseTimeout: commandTimeout,
+                ),
+              );
+              final uids = searchResult.matchingSequence?.toList() ?? <int>[];
+              if (uids.isEmpty) {
+                return null;
+              }
+              final newest = uids.reduce((a, b) => a > b ? a : b);
+              cancellationToken?.throwIfCancelled();
+              _logProtocol('C: UID FETCH $newest $_unsubscribeHeaderCriteria');
+              final fetched = await _runCommand(
+                () => client.uidFetchMessage(
+                  newest,
+                  _unsubscribeHeaderCriteria,
+                  responseTimeout: commandTimeout,
+                ),
+              );
+              if (fetched.messages.isEmpty) {
+                return null;
+              }
+              return _toEmailMessage(fetched.messages.first)
+                  ?.toMessageHeader(folder: folder);
             },
           );
         },

@@ -3,9 +3,11 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import '../analysis/header_parsing.dart';
 import '../analysis/sender_category.dart';
 import '../core/models/sync_state.dart';
 import '../core/models/unsubscribe_method.dart';
+import '../core/models/unsubscribe_record.dart';
 import 'sync_state_repository.dart';
 
 /// Persisted per-sender metadata aggregate (never stores subjects or bodies).
@@ -25,11 +27,11 @@ final class SenderAggregate {
     this.firstReceivedAt,
     this.emailsPerMonth = 0.0,
     this.unsubscribeMethod = UnsubscribeMethod.none,
-    this.unsubscribeUrl,
-    this.unsubscribeMailto,
+    this.unsubscribeHost,
     this.category = SenderCategory.other,
     this.categoryConfidence = 0.0,
     this.userCategoryOverride,
+    this.unsubscribe = UnsubscribeRecord.none,
   });
 
   /// Deserializes a [SenderAggregate] from JSON.
@@ -40,7 +42,7 @@ final class SenderAggregate {
     final rawOverride = json['userCategoryOverride'] as String?;
 
     return SenderAggregate(
-      senderAddress: json['senderAddress'] as String,
+      senderAddress: privacySafeSenderAddress(json['senderAddress'] as String),
       displayName: json['displayName'] as String?,
       messageCount: json['messageCount'] as int,
       lastReceivedAt: DateTime.parse(json['lastReceivedAt'] as String),
@@ -52,12 +54,13 @@ final class SenderAggregate {
       firstReceivedAt: rawFirst == null ? null : DateTime.parse(rawFirst),
       emailsPerMonth: (json['emailsPerMonth'] as num?)?.toDouble() ?? 0.0,
       unsubscribeMethod: _parseUnsubscribeMethod(rawMethod),
-      unsubscribeUrl: json['unsubscribeUrl'] as String?,
-      unsubscribeMailto: json['unsubscribeMailto'] as String?,
+      unsubscribeHost: json['unsubscribeHost'] as String? ??
+          _legacyUnsubscribeHost(json, _parseUnsubscribeMethod(rawMethod)),
       category: _parseCategory(rawCategory) ?? SenderCategory.other,
       categoryConfidence:
           (json['categoryConfidence'] as num?)?.toDouble() ?? 0.0,
       userCategoryOverride: _parseCategory(rawOverride),
+      unsubscribe: UnsubscribeRecord.fromJson(json['unsubscribe']),
     );
   }
 
@@ -97,11 +100,12 @@ final class SenderAggregate {
   /// Preferred unsubscribe mechanism (`oneClick`, `https`, `mailto`, `none`).
   final UnsubscribeMethod unsubscribeMethod;
 
-  /// Primary validated `https://` unsubscribe URL, if available.
-  final String? unsubscribeUrl;
-
-  /// Primary validated `mailto:` unsubscribe URI, if available.
-  final String? unsubscribeMailto;
+  /// Host of the preferred unsubscribe target (`https` host or mail domain).
+  ///
+  /// Full unsubscribe URLs and addresses are never persisted: they often
+  /// carry per-user tokens or the user's address. Unsubscribing fetches fresh
+  /// headers and keeps the full target in memory only for that action.
+  final String? unsubscribeHost;
 
   /// Deterministic on-device category assigned by header heuristics.
   final SenderCategory category;
@@ -111,6 +115,9 @@ final class SenderAggregate {
 
   /// Optional user-selected local category override.
   final SenderCategory? userCategoryOverride;
+
+  /// Unsubscribe status, method, reason and request time (no URLs).
+  final UnsubscribeRecord unsubscribe;
 
   /// Effective category respecting any local [userCategoryOverride].
   SenderCategory get effectiveCategory => userCategoryOverride ?? category;
@@ -129,12 +136,12 @@ final class SenderAggregate {
     bool? hasListUnsubscribe,
     bool? hasOneClickUnsubscribe,
     UnsubscribeMethod? unsubscribeMethod,
-    String? unsubscribeUrl,
-    String? unsubscribeMailto,
+    String? unsubscribeHost,
     SenderCategory? category,
     double? categoryConfidence,
     SenderCategory? userCategoryOverride,
     bool clearUserCategoryOverride = false,
+    UnsubscribeRecord? unsubscribe,
   }) {
     return SenderAggregate(
       senderAddress: senderAddress ?? this.senderAddress,
@@ -150,13 +157,13 @@ final class SenderAggregate {
       hasOneClickUnsubscribe:
           hasOneClickUnsubscribe ?? this.hasOneClickUnsubscribe,
       unsubscribeMethod: unsubscribeMethod ?? this.unsubscribeMethod,
-      unsubscribeUrl: unsubscribeUrl ?? this.unsubscribeUrl,
-      unsubscribeMailto: unsubscribeMailto ?? this.unsubscribeMailto,
+      unsubscribeHost: unsubscribeHost ?? this.unsubscribeHost,
       category: category ?? this.category,
       categoryConfidence: categoryConfidence ?? this.categoryConfidence,
       userCategoryOverride: clearUserCategoryOverride
           ? null
           : (userCategoryOverride ?? this.userCategoryOverride),
+      unsubscribe: unsubscribe ?? this.unsubscribe,
     );
   }
 
@@ -175,13 +182,36 @@ final class SenderAggregate {
         'hasListUnsubscribe': hasListUnsubscribe,
         'hasOneClickUnsubscribe': hasOneClickUnsubscribe,
         'unsubscribeMethod': unsubscribeMethod.name,
-        if (unsubscribeUrl != null) 'unsubscribeUrl': unsubscribeUrl,
-        if (unsubscribeMailto != null) 'unsubscribeMailto': unsubscribeMailto,
+        if (unsubscribeHost != null) 'unsubscribeHost': unsubscribeHost,
         'category': category.name,
         'categoryConfidence': categoryConfidence,
         if (userCategoryOverride != null)
           'userCategoryOverride': userCategoryOverride!.name,
+        if (unsubscribe.status != UnsubscribeStatus.none)
+          'unsubscribe': unsubscribe.toJson(),
       };
+
+  /// JSON keys of full unsubscribe targets written by builds before
+  /// 2026-11-25. Read once to derive the host, never written again.
+  static const List<String> legacyTargetKeys = <String>[
+    'unsubscribeUrl',
+    'unsubscribeMailto',
+  ];
+
+  static String? _legacyUnsubscribeHost(
+    Map<String, dynamic> json,
+    UnsubscribeMethod method,
+  ) {
+    final rawUrl = json['unsubscribeUrl'];
+    final rawMailto = json['unsubscribeMailto'];
+    final url = rawUrl is String ? Uri.tryParse(rawUrl) : null;
+    final mailto = rawMailto is String ? Uri.tryParse(rawMailto) : null;
+    return ParsedUnsubscribe(
+      bestMethod: method,
+      httpsUrls: url == null ? const <Uri>[] : <Uri>[url],
+      mailtoUris: mailto == null ? const <Uri>[] : <Uri>[mailto],
+    ).targetHost;
+  }
 
   static UnsubscribeMethod _parseUnsubscribeMethod(String? raw) {
     for (final method in UnsubscribeMethod.values) {
@@ -222,11 +252,11 @@ final class SenderAggregate {
         other.hasListUnsubscribe == hasListUnsubscribe &&
         other.hasOneClickUnsubscribe == hasOneClickUnsubscribe &&
         other.unsubscribeMethod == unsubscribeMethod &&
-        other.unsubscribeUrl == unsubscribeUrl &&
-        other.unsubscribeMailto == unsubscribeMailto &&
+        other.unsubscribeHost == unsubscribeHost &&
         other.category == category &&
         other.categoryConfidence == categoryConfidence &&
-        other.userCategoryOverride == userCategoryOverride;
+        other.userCategoryOverride == userCategoryOverride &&
+        other.unsubscribe == unsubscribe;
   }
 
   @override
@@ -243,11 +273,11 @@ final class SenderAggregate {
         hasListUnsubscribe,
         hasOneClickUnsubscribe,
         unsubscribeMethod,
-        unsubscribeUrl,
-        unsubscribeMailto,
+        unsubscribeHost,
         category,
         categoryConfidence,
         userCategoryOverride,
+        unsubscribe,
       );
 }
 
@@ -365,6 +395,32 @@ final class FileLocalDataStore
     root['senderAggregates'] =
         aggregates.map((item) => item.toJson()).toList(growable: false);
     await _writeRoot(root);
+  }
+
+  /// Rewrites data written by older builds: drops full unsubscribe targets
+  /// (only method and host are kept) and reduces tokenised sender addresses
+  /// to their domain. Returns `true` when anything was rewritten.
+  Future<bool> scrubLegacyUnsubscribeTargets() async {
+    final root = await _readRoot();
+    final rawList = root['senderAggregates'];
+    if (rawList is! List<dynamic>) {
+      return false;
+    }
+    final hasLegacy = rawList.whereType<Map<String, dynamic>>().any(
+          (entry) =>
+              SenderAggregate.legacyTargetKeys.any(entry.containsKey) ||
+              _hasTokenisedAddress(entry),
+        );
+    if (!hasLegacy) {
+      return false;
+    }
+    await saveAll(await loadAll());
+    return true;
+  }
+
+  static bool _hasTokenisedAddress(Map<String, dynamic> entry) {
+    final address = entry['senderAddress'];
+    return address is String && privacySafeSenderAddress(address) != address;
   }
 
   @override

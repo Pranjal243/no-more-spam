@@ -531,7 +531,7 @@ void main() {
       required DateTime first,
       required DateTime last,
       UnsubscribeMethod method = UnsubscribeMethod.none,
-      String? url,
+      String? host,
       SenderCategory category = SenderCategory.newsletters,
       double confidence = 0.5,
       SenderCategory? override,
@@ -546,7 +546,7 @@ void main() {
           hasListUnsubscribe: method != UnsubscribeMethod.none,
           hasOneClickUnsubscribe: method == UnsubscribeMethod.oneClick,
           unsubscribeMethod: method,
-          unsubscribeUrl: url,
+          unsubscribeHost: host,
           category: category,
           categoryConfidence: confidence,
           userCategoryOverride: override,
@@ -591,7 +591,7 @@ void main() {
             first: DateTime.utc(2026, 9),
             last: DateTime.utc(2026, 9),
             method: UnsubscribeMethod.https,
-            url: 'https://news.example/old',
+            host: 'old.news.example',
           ),
         ],
         <SenderAggregate>[
@@ -600,12 +600,12 @@ void main() {
             first: DateTime.utc(2026, 10),
             last: DateTime.utc(2026, 10),
             method: UnsubscribeMethod.oneClick,
-            url: 'https://news.example/new',
+            host: 'new.news.example',
           ),
         ],
       ).single;
       expect(merged.unsubscribeMethod, UnsubscribeMethod.oneClick);
-      expect(merged.unsubscribeUrl, 'https://news.example/new');
+      expect(merged.unsubscribeHost, 'new.news.example');
 
       final keptOld = InboxAnalysisEngine.mergeAggregates(
         <SenderAggregate>[
@@ -614,7 +614,7 @@ void main() {
             first: DateTime.utc(2026, 9),
             last: DateTime.utc(2026, 9),
             method: UnsubscribeMethod.https,
-            url: 'https://news.example/old',
+            host: 'old.news.example',
           ),
         ],
         <SenderAggregate>[
@@ -626,7 +626,7 @@ void main() {
         ],
       ).single;
       expect(keptOld.unsubscribeMethod, UnsubscribeMethod.https);
-      expect(keptOld.unsubscribeUrl, 'https://news.example/old');
+      expect(keptOld.unsubscribeHost, 'old.news.example');
     });
 
     test('keeps user overrides and the more confident classification', () {

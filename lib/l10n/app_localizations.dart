@@ -838,12 +838,6 @@ abstract class AppLocalizations {
   /// **'Unsubscribe ({count})'**
   String reviewStickyProceedLabel(int count);
 
-  /// Message confirming only selection state is stored in Step 5.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 sender selected} other{{count} senders selected}}. Unsubscribing from inside the app is coming soon.'**
-  String reviewNoExecutionNotice(int count);
-
   /// Empty state heading when active category/search returns 0 senders.
   ///
   /// In en, this message translates to:
@@ -898,12 +892,6 @@ abstract class AppLocalizations {
   /// **'Step-by-step account-deletion guides are coming soon.'**
   String get reviewDeleteAccountPlaceholder;
 
-  /// Placeholder message when tapping Still receiving before Step 6.
-  ///
-  /// In en, this message translates to:
-  /// **'Alerts for senders who keep emailing after you unsubscribe are coming soon.'**
-  String get reviewStillReceivingPlaceholder;
-
   /// Button cancelling an in-progress inbox header scan.
   ///
   /// In en, this message translates to:
@@ -939,6 +927,234 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'We scanned your recent inbox headers and didn\'t find any recurring senders or mailing lists yet.'**
   String get reviewEmptyNoResultsBody;
+
+  /// Shown when results are kept for this session only because the device cannot protect them on disk.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a device passcode so results can be saved between launches.'**
+  String get reviewMemoryOnlyNotice;
+
+  /// Title of the confirmation sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsubscribe from {count, plural, =1{1 sender} other{{count} senders}}?'**
+  String unsubConfirmTitle(int count);
+
+  /// Counts per method in the confirmation sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'One-click: {oneClick} · Web link: {link} · Email: {email} · No option: {none}'**
+  String unsubConfirmMethodSummary(int oneClick, int link, int email, int none);
+
+  /// Reassurance on the confirmation sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is deleted from your mailbox. Off My List asks each sender to stop, using the unsubscribe option in your latest email from them.'**
+  String get unsubConfirmNothingDeleted;
+
+  /// Explains that links and emails need a tap.
+  ///
+  /// In en, this message translates to:
+  /// **'Web links and emails open one at a time when you tap them.'**
+  String get unsubConfirmLinkNote;
+
+  /// Cancel button.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get unsubConfirmCancel;
+
+  /// Confirm button.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsubscribe from {count}'**
+  String unsubConfirmProceed(int count);
+
+  /// Title of the results page.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsubscribe results'**
+  String get unsubResultsTitle;
+
+  /// Summary counts on the results page.
+  ///
+  /// In en, this message translates to:
+  /// **'Requested: {requested} · Opened: {opened} · Needs attention: {attention}'**
+  String unsubResultsSummary(int requested, int opened, int attention);
+
+  /// Explains what Requested means.
+  ///
+  /// In en, this message translates to:
+  /// **'Requested means the sender received your request. Most stop within a few days; scan again later to see who is still emailing.'**
+  String get unsubResultsHonestNote;
+
+  /// Closes the results page.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get unsubResultsDone;
+
+  /// Status label.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending'**
+  String get unsubStatusPending;
+
+  /// Status when a link or email is ready to open.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for you'**
+  String get unsubStatusWaiting;
+
+  /// Status label: one-click request accepted (not done).
+  ///
+  /// In en, this message translates to:
+  /// **'Requested'**
+  String get unsubStatusRequested;
+
+  /// Status label after opening the unsubscribe page.
+  ///
+  /// In en, this message translates to:
+  /// **'Opened link'**
+  String get unsubStatusOpenedLink;
+
+  /// Status label after opening the prefilled email.
+  ///
+  /// In en, this message translates to:
+  /// **'Email opened'**
+  String get unsubStatusOpenedEmail;
+
+  /// Status label.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs attention'**
+  String get unsubStatusNeedsAttention;
+
+  /// Status label: mail arrived after the request.
+  ///
+  /// In en, this message translates to:
+  /// **'Still receiving'**
+  String get unsubStatusStillReceiving;
+
+  /// Status with its date.
+  ///
+  /// In en, this message translates to:
+  /// **'{status} · {date}'**
+  String unsubStatusWithDate(String status, String date);
+
+  /// Opens the unsubscribe page; shows only the host.
+  ///
+  /// In en, this message translates to:
+  /// **'Open page on {host}'**
+  String unsubOpenLinkButton(String host);
+
+  /// Opens the prefilled email; shows only the mail domain.
+  ///
+  /// In en, this message translates to:
+  /// **'Open email to {host}'**
+  String unsubOpenEmailButton(String host);
+
+  /// Retry one sender.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get unsubRetryButton;
+
+  /// Needs-attention reason.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read your latest email from this sender. Check your connection, then retry.'**
+  String get unsubReasonHeadersUnavailable;
+
+  /// Needs-attention reason.
+  ///
+  /// In en, this message translates to:
+  /// **'Their latest email has no unsubscribe option.'**
+  String get unsubReasonNoOption;
+
+  /// Needs-attention reason.
+  ///
+  /// In en, this message translates to:
+  /// **'The sender\'s server refused the request (HTTP {code}).'**
+  String unsubReasonServerRejected(int code);
+
+  /// Needs-attention reason without a status code.
+  ///
+  /// In en, this message translates to:
+  /// **'The sender\'s server refused the request.'**
+  String get unsubReasonServerRejectedNoCode;
+
+  /// Needs-attention reason.
+  ///
+  /// In en, this message translates to:
+  /// **'The sender\'s server didn\'t respond. Try again later.'**
+  String get unsubReasonNoResponse;
+
+  /// Needs-attention reason.
+  ///
+  /// In en, this message translates to:
+  /// **'The request was redirected too many times.'**
+  String get unsubReasonTooManyRedirects;
+
+  /// Needs-attention reason.
+  ///
+  /// In en, this message translates to:
+  /// **'The unsubscribe link isn\'t secure (not HTTPS), so it wasn\'t used.'**
+  String get unsubReasonInsecure;
+
+  /// Needs-attention reason.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open it on this device.'**
+  String get unsubReasonCouldNotOpen;
+
+  /// Title of the Still receiving view.
+  ///
+  /// In en, this message translates to:
+  /// **'Still receiving'**
+  String get stillReceivingTitle;
+
+  /// Explanation in the Still receiving view.
+  ///
+  /// In en, this message translates to:
+  /// **'These senders emailed you after you asked them to stop.'**
+  String get stillReceivingBody;
+
+  /// Empty state.
+  ///
+  /// In en, this message translates to:
+  /// **'No sender has emailed you after a request. Scan again in a few days to check.'**
+  String get stillReceivingEmpty;
+
+  /// Runs a new scan to update Still receiving.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan again'**
+  String get stillReceivingRescan;
+
+  /// Request and last email dates.
+  ///
+  /// In en, this message translates to:
+  /// **'Requested {requested} · last email {last}'**
+  String stillReceivingDetail(String requested, String last);
+
+  /// Selects the sender to unsubscribe again.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsubscribe again'**
+  String get stillReceivingTryAgain;
+
+  /// Heading for one sender's status.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsubscribe status'**
+  String get stillReceivingSenderStatus;
+
+  /// Sender has no request.
+  ///
+  /// In en, this message translates to:
+  /// **'You haven\'t unsubscribed from this sender yet.'**
+  String get stillReceivingNoRequestYet;
 
   /// Title when a scan starts but no app password is stored on the device.
   ///

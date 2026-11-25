@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../analysis/analysis_models.dart';
 import '../../analysis/inbox_analysis_engine.dart';
 import '../../core/models/message_header.dart';
+import '../../core/models/unsubscribe_record.dart';
 import '../../data/app_local_data_store.dart';
 import '../../data/local_sync_state_store.dart';
 import '../../data/secure_credential_store.dart';
@@ -16,6 +17,7 @@ import '../../onboarding/mailbox_connection_tester.dart';
 import '../../onboarding/onboarding_session.dart';
 import '../../onboarding/wizard_progress_store.dart';
 import '../../providers/imap/imap_reader_service.dart';
+import '../../unsubscribe/unsubscribe_session.dart';
 import '../review/review_dashboard_controller.dart';
 import '../screens/connect_screen.dart';
 import '../screens/finish_screen.dart';
@@ -75,6 +77,7 @@ class AppShell extends StatefulWidget {
     this.onOpenStillReceiving,
     this.onOpenDeletionGuide,
     this.onProceedUnsubscribe,
+    this.unsubscribeSessionFactory,
     super.key,
   });
 
@@ -122,6 +125,14 @@ class AppShell extends StatefulWidget {
 
   /// Optional callback handed selected senders for Step 8 execution.
   final void Function(List<SenderAnalysis> selected)? onProceedUnsubscribe;
+
+  /// Builds unsubscribe batches; tests and the screenshot driver inject
+  /// fakes. Defaults to the real flow.
+  @visibleForTesting
+  final Future<UnsubscribeSession> Function(
+    List<SenderAnalysis> senders,
+    Future<void> Function(Map<String, UnsubscribeRecord> records) onRecords,
+  )? unsubscribeSessionFactory;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -249,6 +260,7 @@ class _AppShellState extends State<AppShell> {
         onOpenStillReceiving: widget.onOpenStillReceiving,
         onOpenDeletionGuide: widget.onOpenDeletionGuide,
         onProceedUnsubscribe: widget.onProceedUnsubscribe,
+        unsubscribeSessionFactory: widget.unsubscribeSessionFactory,
         onOpenConnect: _openConnectTab,
       ),
       FinishScreen(

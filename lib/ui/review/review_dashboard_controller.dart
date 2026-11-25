@@ -11,6 +11,8 @@ import '../../core/models/message_header.dart';
 import '../../core/models/provider_credentials.dart';
 import '../../core/models/sync_state.dart';
 import '../../core/models/unsubscribe_method.dart';
+import '../../core/models/unsubscribe_record.dart';
+import '../../data/app_local_data_store.dart';
 import '../../data/local_sync_state_store.dart';
 import '../../data/secure_credential_store.dart';
 import '../../data/sync_state_repository.dart';
@@ -20,6 +22,7 @@ import '../../providers/imap/imap_config.dart';
 import '../../providers/imap/imap_fetch_result.dart';
 import '../../providers/imap/imap_reader_service.dart';
 import '../../providers/provider_preset.dart';
+import '../../unsubscribe/unsubscribe_session.dart';
 
 /// Callback fetching mailbox headers with cancellation and progress hooks.
 typedef ScanMailboxWithProgress = Future<List<MessageHeader>> Function(
@@ -185,6 +188,7 @@ final class ReviewDashboardController extends ChangeNotifier {
   CancellationToken? _activeCancellationToken;
   int _scanRunId = 0;
   bool _forceFullScan = false;
+  bool _memoryOnlyStorage = false;
 
   static const String _scanFolder = 'INBOX';
 
@@ -217,6 +221,25 @@ final class ReviewDashboardController extends ChangeNotifier {
 
   /// Whether stored mailbox credentials are available to permit scanning.
   bool get hasStoredCredentials => _hasStoredCredentials;
+
+  /// Whether results are kept for this session only because the device
+  /// cannot protect them on disk (for example: no device passcode).
+  bool get isMemoryOnlyStorage => _memoryOnlyStorage;
+
+  Future<void> _refreshStorageMode(SenderAggregateStore? store) async {
+    if (store is! LocalStorageMode) {
+      return;
+    }
+    try {
+      final memoryOnly = await (store as LocalStorageMode).isMemoryOnly();
+      if (memoryOnly != _memoryOnlyStorage) {
+        _memoryOnlyStorage = memoryOnly;
+        notifyListeners();
+      }
+    } on Object {
+      // Storage unavailable: load/scan report their own errors.
+    }
+  }
 
   /// Whether a scan is currently running and can be cancelled by the user.
   bool get canCancelScan =>
@@ -451,6 +474,7 @@ final class ReviewDashboardController extends ChangeNotifier {
     if (store == null) {
       return;
     }
+    await _refreshStorageMode(store);
     if (!quietIfEmpty) {
       beginLoading();
     }
@@ -501,6 +525,7 @@ final class ReviewDashboardController extends ChangeNotifier {
     try {
       final stores = await _resolveStores();
       final aggStore = stores.aggregateStore;
+      await _refreshStorageMode(aggStore);
       final List<MessageHeader> headers;
       var incremental = false;
       SyncState? nextSyncState;
@@ -924,6 +949,73 @@ final class ReviewDashboardController extends ChangeNotifier {
     final store = _aggregateStore ?? (await _resolveStores()).aggregateStore;
     if (store != null) {
       await store.saveAll(nextResult.aggregates);
+    }
+  }
+
+  /// Source of fresh unsubscribe headers for the stored mailbox (read-only
+  /// IMAP over TLS), or an always-failing source when none is connected.
+  Future<FreshUnsubscribeSource> createFreshUnsubscribeSource() async {
+    final credStore = _credentialStore ?? SecureCredentialStore();
+    try {
+      final matched = await _findStoredCredential(credStore);
+      final host = matched == null
+          ? null
+          : _resolveHost(matched.providerId, matched.credentials);
+      if (matched == null || host == null || host.isEmpty) {
+        return const UnavailableUnsubscribeSource();
+      }
+      return ImapFreshUnsubscribeSource(
+        ImapReaderService(
+          config: ImapConfig(
+            host: host,
+            port: matched.credentials.port,
+            email: matched.credentials.email,
+            appPassword: matched.credentials.secret,
+            providerId: matched.providerId,
+          ),
+          credentialStore: credStore,
+          clientFactory: _clientFactory,
+        ),
+      );
+    } on Object {
+      return const UnavailableUnsubscribeSource();
+    }
+  }
+
+  /// Senders that sent mail after an unsubscribe request (found by a scan).
+  List<SenderAnalysis> get stillReceivingSenders => <SenderAnalysis>[
+        for (final sender in senders)
+          if (sender.unsubscribeRecord.status ==
+              UnsubscribeStatus.stillReceiving)
+            sender,
+      ];
+
+  /// Applies unsubscribe [records] (keyed by sender key) and saves them
+  /// through the aggregate store. Senders that were asked to stop leave the
+  /// unsubscribe selection; senders that need attention stay selected.
+  Future<void> recordUnsubscribeOutcomes(
+    Map<String, UnsubscribeRecord> records,
+  ) async {
+    final current = _result;
+    if (current == null || records.isEmpty) {
+      return;
+    }
+    final next = InboxAnalysisEngine.withUnsubscribeRecords(current, {
+      for (final entry in records.entries) entry.key.toLowerCase(): entry.value,
+    });
+    _result = next;
+    for (final entry in records.entries) {
+      if (entry.value.wasRequested &&
+          selectionFor(entry.key) == SenderSelectionState.unsubscribe) {
+        _selections.remove(entry.key);
+      }
+    }
+    _invalidateCache();
+    notifyListeners();
+
+    final store = _aggregateStore ?? (await _resolveStores()).aggregateStore;
+    if (store != null) {
+      await store.saveAll(next.aggregates);
     }
   }
 
