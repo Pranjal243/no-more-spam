@@ -211,10 +211,8 @@ final class InboxAnalysisEngine {
             previous.hasListUnsubscribe || incoming.hasListUnsubscribe,
         hasOneClickUnsubscribe: unsubSource.hasOneClickUnsubscribe,
         unsubscribeMethod: unsubSource.unsubscribeMethod,
-        unsubscribeUrl:
-            unsubSource.unsubscribeUrl ?? unsubFallback.unsubscribeUrl,
-        unsubscribeMailto:
-            unsubSource.unsubscribeMailto ?? unsubFallback.unsubscribeMailto,
+        unsubscribeHost:
+            unsubSource.unsubscribeHost ?? unsubFallback.unsubscribeHost,
         category: useIncomingCategory ? incoming.category : previous.category,
         categoryConfidence: useIncomingCategory
             ? incoming.categoryConfidence
@@ -313,20 +311,14 @@ final class InboxAnalysisEngine {
             listId: listId,
             address: parsedIdentity.address,
           );
-      final httpsUri = aggregate.unsubscribeUrl == null
-          ? null
-          : Uri.tryParse(aggregate.unsubscribeUrl!);
-      final mailtoUri = aggregate.unsubscribeMailto == null
-          ? null
-          : Uri.tryParse(aggregate.unsubscribeMailto!);
-
       final isOneClick = aggregate.hasOneClickUnsubscribe ||
           aggregate.unsubscribeMethod == UnsubscribeMethod.oneClick;
+      // Only the method and host are stored; full targets are fetched fresh
+      // from the mailbox when the user unsubscribes.
       final unsubInfo = ParsedUnsubscribe(
         bestMethod: aggregate.unsubscribeMethod,
-        httpsUrls: httpsUri == null ? const <Uri>[] : <Uri>[httpsUri],
-        mailtoUris: mailtoUri == null ? const <Uri>[] : <Uri>[mailtoUri],
         hasOneClickPost: isOneClick,
+        knownHost: aggregate.unsubscribeHost,
       );
 
       final lastSeen = aggregate.lastReceivedAt.toUtc();
@@ -610,7 +602,14 @@ InboxAnalysisResult _analyzeHeaders({
         firstSeen: firstSeen,
         lastSeen: lastSeen,
         emailsPerMonth: emailsPerMonth,
-        unsubscribeInfo: mergedUnsubscribe,
+        // Keep only the method and host in analysis results: full targets
+        // often carry per-user tokens and are re-read from fresh headers
+        // only when the user unsubscribes.
+        unsubscribeInfo: ParsedUnsubscribe(
+          bestMethod: mergedUnsubscribe.bestMethod,
+          hasOneClickPost: mergedUnsubscribe.hasOneClickPost,
+          knownHost: mergedUnsubscribe.targetHost,
+        ),
         detectedCategory: classification.category,
         confidence: classification.confidence,
         matchedSignals: classification.matchedSignals,

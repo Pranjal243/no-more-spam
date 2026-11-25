@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 
 import '../core/models/sync_state.dart';
+import 'local_file_protection.dart';
 import 'local_sync_state_store.dart';
 import 'sync_state_repository.dart';
 
@@ -16,12 +17,17 @@ import 'sync_state_repository.dart';
 final class AppLocalDataStore
     implements SenderAggregateStore, SyncStateRepository {
   /// Creates an [AppLocalDataStore]. [directoryProvider] defaults to
-  /// `getApplicationSupportDirectory` and is injectable for tests.
-  AppLocalDataStore({Future<Directory> Function()? directoryProvider})
-      : _directoryProvider =
-            directoryProvider ?? getApplicationSupportDirectory;
+  /// `getApplicationSupportDirectory`; [protection] defaults to
+  /// [PlatformLocalFileProtection]. Both are injectable for tests.
+  AppLocalDataStore({
+    Future<Directory> Function()? directoryProvider,
+    LocalFileProtection? protection,
+  })  : _directoryProvider =
+            directoryProvider ?? getApplicationSupportDirectory,
+        _protection = protection ?? const PlatformLocalFileProtection();
 
   final Future<Directory> Function() _directoryProvider;
+  final LocalFileProtection _protection;
   Future<FileLocalDataStore>? _store;
 
   Future<FileLocalDataStore> _resolve() {
@@ -29,7 +35,7 @@ final class AppLocalDataStore
     if (existing != null) {
       return existing;
     }
-    final resolving = _directoryProvider().then(FileLocalDataStore.new);
+    final resolving = _open();
     _store = resolving;
     // Do not cache a failed lookup; the next call retries.
     resolving.then<void>(
@@ -41,6 +47,17 @@ final class AppLocalDataStore
       },
     );
     return resolving;
+  }
+
+  /// First use: protect the directory (iOS: no backups, encrypted at rest),
+  /// then drop full unsubscribe targets left by older builds, before any
+  /// data is read or written.
+  Future<FileLocalDataStore> _open() async {
+    final directory = await _directoryProvider();
+    await _protection.protect(directory);
+    final store = FileLocalDataStore(directory);
+    await store.scrubLegacyUnsubscribeTargets();
+    return store;
   }
 
   @override

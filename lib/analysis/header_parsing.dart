@@ -33,6 +33,7 @@ final class ParsedUnsubscribe {
     this.httpsUrls = const <Uri>[],
     this.mailtoUris = const <Uri>[],
     this.hasOneClickPost = false,
+    this.knownHost,
   });
 
   /// Empty result when no valid `List-Unsubscribe` header exists.
@@ -63,7 +64,42 @@ final class ParsedUnsubscribe {
 
   /// Whether RFC 8058 one-click unsubscribe is supported.
   bool get isOneClick => bestMethod == UnsubscribeMethod.oneClick;
+
+  /// Host restored from storage when the full targets are no longer known.
+  final String? knownHost;
+
+  /// Host of the preferred unsubscribe target: the `https` host, or the mail
+  /// domain for `mailto`. The only part of a target that may be persisted or
+  /// shown: full URLs and addresses often carry per-user tokens.
+  String? get targetHost {
+    final known = knownHost;
+    if (known != null && known.isNotEmpty) {
+      return known;
+    }
+    final httpsHost = primaryHttpsUrl?.host;
+    final mailHost = unsubscribeMailtoDomain(primaryMailtoUri);
+    if (bestMethod == UnsubscribeMethod.mailto) {
+      return mailHost ?? _nonEmptyLower(httpsHost);
+    }
+    return _nonEmptyLower(httpsHost) ?? mailHost;
+  }
 }
+
+/// Lower-cased domain of a `mailto:` unsubscribe [uri] (never the address).
+String? unsubscribeMailtoDomain(Uri? uri) {
+  if (uri == null) {
+    return null;
+  }
+  final address = Uri.decodeComponent(uri.path);
+  final at = address.lastIndexOf('@');
+  if (at < 0 || at == address.length - 1) {
+    return null;
+  }
+  return address.substring(at + 1).toLowerCase();
+}
+
+String? _nonEmptyLower(String? value) =>
+    value == null || value.isEmpty ? null : value.toLowerCase();
 
 final RegExp _encodedWordPattern = RegExp(
   r'=\?([A-Za-z0-9\-_]+)\?([BbQq])\?([^?\s]*)\?=',
