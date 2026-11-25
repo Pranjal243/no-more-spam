@@ -5,3 +5,4 @@ export 'data/data.dart';
 export 'onboarding/onboarding.dart';
 export 'providers/providers.dart';
 export 'ui/ui.dart';
+export 'unsubscribe/unsubscribe.dart';
