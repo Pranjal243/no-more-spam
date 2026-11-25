@@ -565,7 +565,8 @@ InboxAnalysisResult _analyzeHeaders({
 
     final mergedUnsubscribe = mergeParsedUnsubscribe(group.unsubscribeEntries);
     final classification = analyzer.classifyWithConfidence(group.headers);
-    final primaryAddress = group.latestAddress ?? '';
+    // Per-recipient (tokenised) addresses are reduced to their domain.
+    final primaryAddress = privacySafeSenderAddress(group.latestAddress ?? '');
 
     var override = overrides[group.senderKey.toLowerCase()];
     if (override == null && group.senderDomain.isNotEmpty) {

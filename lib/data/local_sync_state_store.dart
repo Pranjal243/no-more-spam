@@ -40,7 +40,7 @@ final class SenderAggregate {
     final rawOverride = json['userCategoryOverride'] as String?;
 
     return SenderAggregate(
-      senderAddress: json['senderAddress'] as String,
+      senderAddress: privacySafeSenderAddress(json['senderAddress'] as String),
       displayName: json['displayName'] as String?,
       messageCount: json['messageCount'] as int,
       lastReceivedAt: DateTime.parse(json['lastReceivedAt'] as String),
@@ -385,9 +385,9 @@ final class FileLocalDataStore
     await _writeRoot(root);
   }
 
-  /// Rewrites the file without the full unsubscribe targets that builds
-  /// before 2026-11-25 stored (only method and host are kept). Returns `true`
-  /// when legacy targets were found and removed.
+  /// Rewrites data written by older builds: drops full unsubscribe targets
+  /// (only method and host are kept) and reduces tokenised sender addresses
+  /// to their domain. Returns `true` when anything was rewritten.
   Future<bool> scrubLegacyUnsubscribeTargets() async {
     final root = await _readRoot();
     final rawList = root['senderAggregates'];
@@ -395,13 +395,20 @@ final class FileLocalDataStore
       return false;
     }
     final hasLegacy = rawList.whereType<Map<String, dynamic>>().any(
-          (entry) => SenderAggregate.legacyTargetKeys.any(entry.containsKey),
+          (entry) =>
+              SenderAggregate.legacyTargetKeys.any(entry.containsKey) ||
+              _hasTokenisedAddress(entry),
         );
     if (!hasLegacy) {
       return false;
     }
     await saveAll(await loadAll());
     return true;
+  }
+
+  static bool _hasTokenisedAddress(Map<String, dynamic> entry) {
+    final address = entry['senderAddress'];
+    return address is String && privacySafeSenderAddress(address) != address;
   }
 
   @override
