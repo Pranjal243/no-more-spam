@@ -201,6 +201,11 @@ final class FakeImapServer {
     socket.add(utf8.encode(response.toString()));
   }
 
+  static final RegExp _senderCriteria = RegExp(
+    r'^(?:(HEADER List-Id)|FROM) "([^"]*)"$',
+    caseSensitive: false,
+  );
+
   void _handleUidSearch(Socket socket, String tag, String command) {
     final criteria = command.substring('UID SEARCH '.length).trim();
     final matched = <int>[];
@@ -216,6 +221,23 @@ final class FakeImapServer {
         final uids = messages.map((m) => m.uid);
         final maxUid = uids.reduce((a, b) => a > b ? a : b);
         matched.add(maxUid);
+      }
+    } else if (_senderCriteria.firstMatch(criteria) case final m?) {
+      // `HEADER List-Id "<value>"` or `FROM "<value>"`: substring match on the
+      // corresponding raw header line, like real servers.
+      final header = m.group(1) == null ? 'from' : 'list-id';
+      final needle = m.group(2)!.toLowerCase();
+      for (final message in messages) {
+        final line = message.rawHeaders
+            .split('\r\n')
+            .firstWhere(
+              (l) => l.toLowerCase().startsWith('$header:'),
+              orElse: () => '',
+            )
+            .toLowerCase();
+        if (line.contains(needle)) {
+          matched.add(message.uid);
+        }
       }
     } else {
       matched.addAll(messages.map((m) => m.uid));
