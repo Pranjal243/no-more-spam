@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'analysis/analysis_models.dart';
 import 'analysis/inbox_analysis_engine.dart';
 import 'core/models/message_header.dart';
+import 'core/models/unsubscribe_record.dart';
 import 'core/theme/app_theme.dart';
 import 'data/local_sync_state_store.dart';
 import 'data/sync_state_repository.dart';
@@ -16,6 +17,7 @@ import 'providers/imap/imap_reader_service.dart';
 import 'providers/provider_registry.dart';
 import 'ui/review/review_dashboard_controller.dart';
 import 'ui/shell/app_shell.dart';
+import 'unsubscribe/unsubscribe_session.dart';
 
 /// Localization delegates shared by the app and its widget tests.
 ///
@@ -49,6 +51,7 @@ class InboxResetApp extends StatelessWidget {
     this.onOpenStillReceiving,
     this.onOpenDeletionGuide,
     this.onProceedUnsubscribe,
+    this.unsubscribeSessionFactory,
     super.key,
   }) : providerRegistry = providerRegistry ?? ProviderRegistry.withDefaults();
 
@@ -100,6 +103,14 @@ class InboxResetApp extends StatelessWidget {
   /// Optional callback handed selected senders for Step 8 execution.
   final void Function(List<SenderAnalysis> selected)? onProceedUnsubscribe;
 
+  /// Builds unsubscribe batches; tests and the screenshot driver inject
+  /// fakes. Defaults to the real flow.
+  @visibleForTesting
+  final Future<UnsubscribeSession> Function(
+    List<SenderAnalysis> senders,
+    Future<void> Function(Map<String, UnsubscribeRecord> records) onRecords,
+  )? unsubscribeSessionFactory;
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -125,6 +136,7 @@ class InboxResetApp extends StatelessWidget {
         onOpenStillReceiving: onOpenStillReceiving,
         onOpenDeletionGuide: onOpenDeletionGuide,
         onProceedUnsubscribe: onProceedUnsubscribe,
+        unsubscribeSessionFactory: unsubscribeSessionFactory,
       ),
     );
   }
