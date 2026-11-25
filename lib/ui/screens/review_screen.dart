@@ -352,35 +352,44 @@ class _ReviewScreenState extends State<ReviewScreen>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Row(
+                      // Wraps the buttons below the title when large text
+                      // leaves no room, instead of squeezing the title.
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 4,
                         children: <Widget>[
-                          Expanded(
-                            child: Text(
-                              l10n.reviewPlaceholderTitle,
-                              style: theme.textTheme.headlineSmall,
-                            ),
+                          Text(
+                            l10n.reviewPlaceholderTitle,
+                            style: theme.textTheme.headlineSmall,
                           ),
-                          IconButton(
-                            key: const Key('review_rescan_button'),
-                            tooltip: l10n.reviewRescanButton,
-                            constraints: const BoxConstraints(
-                              minWidth: 48,
-                              minHeight: 48,
-                            ),
-                            onPressed: _controller.hasStoredCredentials
-                                ? () => unawaited(_handleScan())
-                                : null,
-                            icon: const Icon(Icons.refresh),
-                          ),
-                          const SizedBox(width: 4),
-                          OutlinedButton.icon(
-                            key: const Key('review_view_summary_button'),
-                            onPressed: _controller.openSummary,
-                            icon: const Icon(Icons.summarize_outlined),
-                            label: Text(l10n.reviewViewSummaryButton),
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(48, 48),
-                            ),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              IconButton(
+                                key: const Key('review_rescan_button'),
+                                tooltip: l10n.reviewRescanButton,
+                                constraints: const BoxConstraints(
+                                  minWidth: 48,
+                                  minHeight: 48,
+                                ),
+                                onPressed: _controller.hasStoredCredentials
+                                    ? () => unawaited(_handleScan())
+                                    : null,
+                                icon: const Icon(Icons.refresh),
+                              ),
+                              const SizedBox(width: 4),
+                              OutlinedButton.icon(
+                                key: const Key('review_view_summary_button'),
+                                onPressed: _controller.openSummary,
+                                icon: const Icon(Icons.summarize_outlined),
+                                label: Text(l10n.reviewViewSummaryButton),
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(48, 48),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -800,33 +809,47 @@ class _DashboardSummaryCards extends StatelessWidget {
     final colors = noiseBadgeColors(scheme, noiseLevel);
     final levelText = localizedNoiseLevel(l10n, noiseLevel);
 
+    final noiseTile = _MetricTile(
+      label: l10n.reviewSummaryNoiseLabel,
+      value: '$noiseScore',
+      badge: levelText,
+      badgeBackground: colors.background,
+      badgeForeground: colors.foreground,
+    );
+    final sendersTile = _MetricTile(
+      label: l10n.reviewSummarySendersLabel,
+      value: sendersFound.toString(),
+    );
+    final monthlyTile = _MetricTile(
+      label: l10n.reviewSummaryMonthlyLabel,
+      value: formatMonthlyRate(monthlyEmails),
+    );
+
+    // Three tiles side by side are too narrow for large accessibility text
+    // (words would break mid-word), so they stack.
+    final largeText = MediaQuery.textScalerOf(context).scale(14) / 14 >= 1.3;
+    if (largeText) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          noiseTile,
+          const SizedBox(height: 8),
+          sendersTile,
+          const SizedBox(height: 8),
+          monthlyTile,
+        ],
+      );
+    }
+
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Expanded(
-            child: _MetricTile(
-              label: l10n.reviewSummaryNoiseLabel,
-              value: '$noiseScore',
-              badge: levelText,
-              badgeBackground: colors.background,
-              badgeForeground: colors.foreground,
-            ),
-          ),
+          Expanded(child: noiseTile),
           const SizedBox(width: 8),
-          Expanded(
-            child: _MetricTile(
-              label: l10n.reviewSummarySendersLabel,
-              value: sendersFound.toString(),
-            ),
-          ),
+          Expanded(child: sendersTile),
           const SizedBox(width: 8),
-          Expanded(
-            child: _MetricTile(
-              label: l10n.reviewSummaryMonthlyLabel,
-              value: formatMonthlyRate(monthlyEmails),
-            ),
-          ),
+          Expanded(child: monthlyTile),
         ],
       ),
     );

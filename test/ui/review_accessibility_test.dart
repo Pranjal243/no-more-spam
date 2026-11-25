@@ -148,4 +148,30 @@ void main() {
     expect(find.byKey(const Key('review_keep_prompt_card')), findsOneWidget);
     expect(find.byKey(const Key('review_keep_prompt_hint')), findsNothing);
   });
+
+  testWidgets('at 200% text the metric tiles stack instead of breaking words',
+      (tester) async {
+    tester.view.physicalSize = phone * 3;
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    final result =
+        await const InboxAnalysisEngine(useIsolate: false).analyze(_headers());
+    final controller = ReviewDashboardController(
+      initialResult: result,
+      initialStage: ReviewFlowStage.dashboard,
+      initialHasCredentials: true,
+    );
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      _wrap(ReviewScreen(controller: controller), textScale: 2, dark: false),
+    );
+    await tester.pumpAndSettle();
+
+    final noise = tester.getRect(find.text('Noise Score'));
+    final senders = tester.getRect(find.text('Senders found'));
+    expect(senders.top, greaterThan(noise.bottom), reason: 'stacked');
+    expect(senders.left, noise.left);
+  });
 }
