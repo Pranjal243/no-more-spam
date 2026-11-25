@@ -686,6 +686,10 @@
   "@reviewEmptyNoResultsBody": {
     "description": "Friendly explanation when an inbox scan completes with zero senders."
   },
+  "reviewMemoryOnlyNotice": "Set a device passcode so results can be saved between launches.",
+  "@reviewMemoryOnlyNotice": {
+    "description": "Shown when results are kept for this session only because the device cannot protect them on disk."
+  },
   "reviewErrorNoCredentialsTitle": "No mailbox connected",
   "@reviewErrorNoCredentialsTitle": {
     "description": "Title when a scan starts but no app password is stored on the device."

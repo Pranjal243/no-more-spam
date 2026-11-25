@@ -521,6 +521,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'We scanned your recent inbox headers and didn\'t find any recurring senders or mailing lists yet.';
 
   @override
+  String get reviewMemoryOnlyNotice =>
+      'Set a device passcode so results can be saved between launches.';
+
+  @override
   String get reviewErrorNoCredentialsTitle => 'No mailbox connected';
 
   @override

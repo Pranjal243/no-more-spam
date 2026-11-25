@@ -940,6 +940,12 @@ abstract class AppLocalizations {
   /// **'We scanned your recent inbox headers and didn\'t find any recurring senders or mailing lists yet.'**
   String get reviewEmptyNoResultsBody;
 
+  /// Shown when results are kept for this session only because the device cannot protect them on disk.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a device passcode so results can be saved between launches.'**
+  String get reviewMemoryOnlyNotice;
+
   /// Title when a scan starts but no app password is stored on the device.
   ///
   /// In en, this message translates to:

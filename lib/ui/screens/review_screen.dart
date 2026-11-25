@@ -292,6 +292,19 @@ class _ReviewScreenState extends State<ReviewScreen>
 
   @override
   Widget build(BuildContext context) {
+    final stage = _buildStage(context);
+    if (!_controller.isMemoryOnlyStorage) {
+      return stage;
+    }
+    return Column(
+      children: <Widget>[
+        const _MemoryOnlyNotice(),
+        Expanded(child: stage),
+      ],
+    );
+  }
+
+  Widget _buildStage(BuildContext context) {
     switch (_controller.stage) {
       case ReviewFlowStage.loading:
         return ReviewLoadingSkeleton(
@@ -1768,6 +1781,47 @@ class _StickySelectionBar extends StatelessWidget {
                     ],
                   ],
                 ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Results are kept for this session only (the device cannot protect them on
+/// disk, for example because no passcode is set).
+class _MemoryOnlyNotice extends StatelessWidget {
+  const _MemoryOnlyNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      child: Material(
+        key: const Key('review_memory_only_notice'),
+        color: scheme.secondaryContainer,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            children: <Widget>[
+              Icon(
+                Icons.lock_clock_outlined,
+                color: scheme.onSecondaryContainer,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  l10n.reviewMemoryOnlyNotice,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSecondaryContainer,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

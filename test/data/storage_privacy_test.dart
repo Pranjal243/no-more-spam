@@ -12,11 +12,17 @@ const _tokenMailto =
     'mailto:unsub-8f3a9c2e7b1d4f6a9e0c3b5d@lists.shop.example?subject=stop';
 
 final class _RecordingProtection implements LocalFileProtection {
+  _RecordingProtection({this.protected = true});
+
+  final bool protected;
   final List<String> calls = <String>[];
 
   @override
-  Future<void> protect(Directory directory) async {
+  Future<LocalFileProtectionStatus> protect(Directory directory) async {
     calls.add(directory.path);
+    return protected
+        ? LocalFileProtectionStatus.notApplicable
+        : LocalFileProtectionStatus.failed;
   }
 }
 
@@ -149,87 +155,183 @@ void main() {
     const channel = PlatformLocalFileProtection.defaultChannel;
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const required = PlatformLocalFileProtection.requiredProtectionClass;
 
-    void reply(Map<String, Object?> values, List<MethodCall> calls) {
+    List<MethodCall> reply(Map<String, Object?> values) {
+      final calls = <MethodCall>[];
       messenger.setMockMethodCallHandler(channel, (call) async {
         calls.add(call);
         return values;
       });
+      return calls;
     }
+
+    Future<LocalFileProtectionStatus> protect({
+      bool isIOS = true,
+      bool allowSimulatorOverride = false,
+    }) =>
+        PlatformLocalFileProtection(
+          isIOS: isIOS,
+          allowSimulatorOverride: allowSimulatorOverride,
+        ).protect(Directory('/data/app-support'));
 
     tearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
-    test('asks iOS to protect the directory and accepts a verified reply',
-        () async {
-      final calls = <MethodCall>[];
-      reply(
-        <String, Object?>{
-          'excludedFromBackup': true,
-          'protectionClass':
-              PlatformLocalFileProtection.requiredProtectionClass,
-          'isSimulator': false,
-        },
-        calls,
-      );
-
-      await const PlatformLocalFileProtection(isIOS: true)
-          .protect(Directory('/data/app-support'));
-
+    test('protected: excluded, required class, passcode set', () async {
+      final calls = reply(<String, Object?>{
+        'excludedFromBackup': true,
+        'protectionClass': required,
+        'passcodeSet': true,
+      });
+      expect((await protect()).isProtected, isTrue);
       expect(calls.single.method, 'protectDirectory');
       expect(calls.single.arguments, <String, Object?>{
         'path': '/data/app-support',
       });
     });
 
-    test('fails closed when backups are not excluded', () async {
-      reply(
-        <String, Object?>{
-          'excludedFromBackup': false,
-          'protectionClass':
-              PlatformLocalFileProtection.requiredProtectionClass,
-        },
-        <MethodCall>[],
-      );
-      await expectLater(
-        const PlatformLocalFileProtection(isIOS: true).protect(Directory('/x')),
-        throwsStateError,
+    test('unprotected without a device passcode', () async {
+      reply(<String, Object?>{
+        'excludedFromBackup': true,
+        'protectionClass': required,
+        'passcodeSet': false,
+      });
+      expect((await protect()).isProtected, isFalse);
+    });
+
+    test('unprotected when backups are not excluded', () async {
+      reply(<String, Object?>{
+        'excludedFromBackup': false,
+        'protectionClass': required,
+        'passcodeSet': true,
+      });
+      expect((await protect()).isProtected, isFalse);
+    });
+
+    test('unprotected with a weaker protection class', () async {
+      reply(<String, Object?>{
+        'excludedFromBackup': true,
+        'protectionClass': 'NSFileProtectionNone',
+        'passcodeSet': true,
+      });
+      expect((await protect()).isProtected, isFalse);
+    });
+
+    test('simulator: unprotected unless the debug override is set', () async {
+      reply(<String, Object?>{
+        'excludedFromBackup': true,
+        'protectionClass': '',
+        'passcodeSet': false,
+        'isSimulator': true,
+      });
+      expect((await protect()).isProtected, isFalse);
+      expect(
+        (await protect(allowSimulatorOverride: true)).isProtected,
+        isTrue,
       );
     });
 
-    test('fails closed on a device with a weaker protection class', () async {
-      reply(
-        <String, Object?>{
-          'excludedFromBackup': true,
-          'protectionClass': 'NSFileProtectionNone',
-          'isSimulator': false,
-        },
-        <MethodCall>[],
-      );
-      await expectLater(
-        const PlatformLocalFileProtection(isIOS: true).protect(Directory('/x')),
-        throwsStateError,
+    test('the override never applies on a device', () async {
+      reply(<String, Object?>{
+        'excludedFromBackup': true,
+        'protectionClass': required,
+        'passcodeSet': false,
+        'isSimulator': false,
+      });
+      expect(
+        (await protect(allowSimulatorOverride: true)).isProtected,
+        isFalse,
       );
     });
 
-    test('accepts the simulator, which has no data protection', () async {
-      reply(
-        <String, Object?>{
-          'excludedFromBackup': true,
-          'protectionClass': '',
-          'isSimulator': true,
-        },
-        <MethodCall>[],
-      );
-      await const PlatformLocalFileProtection(isIOS: true)
-          .protect(Directory('/x'));
+    test('a failing platform call reports unprotected', () async {
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        throw PlatformException(code: 'protect_failed');
+      });
+      expect((await protect()).isProtected, isFalse);
     });
 
-    test('is a no-op off iOS', () async {
-      final calls = <MethodCall>[];
-      reply(<String, Object?>{}, calls);
-      await const PlatformLocalFileProtection(isIOS: false)
-          .protect(Directory('/x'));
+    test('off iOS: no platform call, protected by other means', () async {
+      final calls = reply(<String, Object?>{});
+      expect((await protect(isIOS: false)).isProtected, isTrue);
       expect(calls, isEmpty);
+    });
+  });
+
+  group('AppLocalDataStore storage mode', () {
+    SenderAggregate aggregate() => SenderAggregate(
+          senderAddress: 'news@digest.example',
+          messageCount: 2,
+          lastReceivedAt: DateTime.utc(2026, 11),
+          hasListUnsubscribe: false,
+          hasOneClickUnsubscribe: false,
+        );
+
+    test('unprotected: memory-only for the session, nothing written', () async {
+      final dir = await Directory.systemTemp.createTemp('offlist_mem_');
+      addTearDown(() => dir.delete(recursive: true));
+      final store = AppLocalDataStore(
+        directoryProvider: () async => dir,
+        protection: _RecordingProtection(protected: false),
+      );
+
+      await store.saveAll(<SenderAggregate>[aggregate()]);
+      await store.save(
+        SyncState(
+          providerId: 'gmail_imap',
+          folder: 'INBOX',
+          uidValidity: 1,
+          lastSyncedUid: 5,
+          lastSyncedAt: DateTime.utc(2026, 11),
+        ),
+      );
+
+      expect(await store.isMemoryOnly(), isTrue);
+      expect(await store.loadAll(), hasLength(1), reason: 'session results');
+      expect(await store.load('gmail_imap', 'INBOX'), isNotNull);
+      expect(dir.listSync(), isEmpty, reason: 'never written unprotected');
+    });
+
+    test('unprotected: an existing file is neither read nor rewritten',
+        () async {
+      final dir = await Directory.systemTemp.createTemp('offlist_mem_old_');
+      addTearDown(() => dir.delete(recursive: true));
+      final file = File('${dir.path}/inbox_reset_state.json');
+      final legacy = jsonEncode(<String, Object?>{
+        'senderAggregates': <Object?>[
+          <String, Object?>{
+            ...aggregate().toJson(),
+            'unsubscribeUrl': _tokenUrl,
+          },
+        ],
+      });
+      await file.writeAsString(legacy);
+
+      final store = AppLocalDataStore(
+        directoryProvider: () async => dir,
+        protection: _RecordingProtection(protected: false),
+      );
+      expect(await store.loadAll(), isEmpty);
+      expect(await file.readAsString(), legacy);
+
+      // Wiping still deletes it: deleting never needs protection.
+      await store.clearAll();
+      expect(await file.exists(), isFalse);
+    });
+
+    test('protected: results are saved to disk', () async {
+      final dir = await Directory.systemTemp.createTemp('offlist_disk_');
+      addTearDown(() => dir.delete(recursive: true));
+      final store = AppLocalDataStore(
+        directoryProvider: () async => dir,
+        protection: _RecordingProtection(),
+      );
+      await store.saveAll(<SenderAggregate>[aggregate()]);
+      expect(await store.isMemoryOnly(), isFalse);
+      expect(
+        await File('${dir.path}/inbox_reset_state.json').exists(),
+        isTrue,
+      );
     });
   });
 

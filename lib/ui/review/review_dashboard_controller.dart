@@ -11,6 +11,7 @@ import '../../core/models/message_header.dart';
 import '../../core/models/provider_credentials.dart';
 import '../../core/models/sync_state.dart';
 import '../../core/models/unsubscribe_method.dart';
+import '../../data/app_local_data_store.dart';
 import '../../data/local_sync_state_store.dart';
 import '../../data/secure_credential_store.dart';
 import '../../data/sync_state_repository.dart';
@@ -185,6 +186,7 @@ final class ReviewDashboardController extends ChangeNotifier {
   CancellationToken? _activeCancellationToken;
   int _scanRunId = 0;
   bool _forceFullScan = false;
+  bool _memoryOnlyStorage = false;
 
   static const String _scanFolder = 'INBOX';
 
@@ -217,6 +219,25 @@ final class ReviewDashboardController extends ChangeNotifier {
 
   /// Whether stored mailbox credentials are available to permit scanning.
   bool get hasStoredCredentials => _hasStoredCredentials;
+
+  /// Whether results are kept for this session only because the device
+  /// cannot protect them on disk (for example: no device passcode).
+  bool get isMemoryOnlyStorage => _memoryOnlyStorage;
+
+  Future<void> _refreshStorageMode(SenderAggregateStore? store) async {
+    if (store is! LocalStorageMode) {
+      return;
+    }
+    try {
+      final memoryOnly = await (store as LocalStorageMode).isMemoryOnly();
+      if (memoryOnly != _memoryOnlyStorage) {
+        _memoryOnlyStorage = memoryOnly;
+        notifyListeners();
+      }
+    } on Object {
+      // Storage unavailable: load/scan report their own errors.
+    }
+  }
 
   /// Whether a scan is currently running and can be cancelled by the user.
   bool get canCancelScan =>
@@ -451,6 +472,7 @@ final class ReviewDashboardController extends ChangeNotifier {
     if (store == null) {
       return;
     }
+    await _refreshStorageMode(store);
     if (!quietIfEmpty) {
       beginLoading();
     }
@@ -501,6 +523,7 @@ final class ReviewDashboardController extends ChangeNotifier {
     try {
       final stores = await _resolveStores();
       final aggStore = stores.aggregateStore;
+      await _refreshStorageMode(aggStore);
       final List<MessageHeader> headers;
       var incremental = false;
       SyncState? nextSyncState;

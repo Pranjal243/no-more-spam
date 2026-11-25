@@ -1,4 +1,5 @@
 import Flutter
+import LocalAuthentication
 import UIKit
 
 @main
@@ -73,9 +74,13 @@ enum LocalFileProtection {
     #else
       let isSimulator = false
     #endif
+    // Without a device passcode, data protection classes give no real
+    // encryption at rest, so the app must not persist sender data.
+    let passcodeSet = LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil)
     return [
       "excludedFromBackup": excluded ?? false,
       "protectionClass": protectionClass,
+      "passcodeSet": passcodeSet,
       "isSimulator": isSimulator,
     ]
   }
