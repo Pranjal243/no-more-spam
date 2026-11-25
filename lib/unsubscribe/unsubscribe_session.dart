@@ -190,7 +190,7 @@ final class UnsubscribeSession extends ChangeNotifier {
     required FreshUnsubscribeSource source,
     required Future<void> Function(Map<String, UnsubscribeRecord> records)
         onRecords,
-    OneClickUnsubscribeClient? oneClickClient,
+    OneClickRequester? oneClickClient,
     LinkOpener linkOpener = const UrlLauncherLinkOpener(),
     MailtoOpener mailtoOpener = const UrlLauncherMailtoOpener(),
     UnsubscribeQuota quota = const UnlimitedUnsubscribeQuota(),
@@ -219,7 +219,7 @@ final class UnsubscribeSession extends ChangeNotifier {
 
   final FreshUnsubscribeSource _source;
   final Future<void> Function(Map<String, UnsubscribeRecord>) _onRecords;
-  final OneClickUnsubscribeClient _oneClick;
+  final OneClickRequester _oneClick;
   final LinkOpener _linkOpener;
   final MailtoOpener _mailtoOpener;
   final UnsubscribeQuota _quota;

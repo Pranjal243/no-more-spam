@@ -452,17 +452,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String reviewNoExecutionNotice(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count senders selected',
-      one: '1 sender selected',
-    );
-    return '$_temp0. Unsubscribing from inside the app is coming soon.';
-  }
-
-  @override
   String get reviewFilteredEmptyTitle => 'No matching senders';
 
   @override
@@ -493,10 +482,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Step-by-step account-deletion guides are coming soon.';
 
   @override
-  String get reviewStillReceivingPlaceholder =>
-      'Alerts for senders who keep emailing after you unsubscribe are coming soon.';
-
-  @override
   String get reviewScanCancelButton => 'Cancel';
 
   @override
@@ -523,6 +508,154 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get reviewMemoryOnlyNotice =>
       'Set a device passcode so results can be saved between launches.';
+
+  @override
+  String unsubConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count senders',
+      one: '1 sender',
+    );
+    return 'Unsubscribe from $_temp0?';
+  }
+
+  @override
+  String unsubConfirmMethodSummary(
+      int oneClick, int link, int email, int none) {
+    return 'One-click: $oneClick · Web link: $link · Email: $email · No option: $none';
+  }
+
+  @override
+  String get unsubConfirmNothingDeleted =>
+      'Nothing is deleted from your mailbox. Off My List asks each sender to stop, using the unsubscribe option in your latest email from them.';
+
+  @override
+  String get unsubConfirmLinkNote =>
+      'Web links and emails open one at a time when you tap them.';
+
+  @override
+  String get unsubConfirmCancel => 'Cancel';
+
+  @override
+  String unsubConfirmProceed(int count) {
+    return 'Unsubscribe from $count';
+  }
+
+  @override
+  String get unsubResultsTitle => 'Unsubscribe results';
+
+  @override
+  String unsubResultsSummary(int requested, int opened, int attention) {
+    return 'Requested: $requested · Opened: $opened · Needs attention: $attention';
+  }
+
+  @override
+  String get unsubResultsHonestNote =>
+      'Requested means the sender received your request. Most stop within a few days; scan again later to see who is still emailing.';
+
+  @override
+  String get unsubResultsDone => 'Done';
+
+  @override
+  String get unsubStatusPending => 'Pending';
+
+  @override
+  String get unsubStatusWaiting => 'Waiting for you';
+
+  @override
+  String get unsubStatusRequested => 'Requested';
+
+  @override
+  String get unsubStatusOpenedLink => 'Opened link';
+
+  @override
+  String get unsubStatusOpenedEmail => 'Email opened';
+
+  @override
+  String get unsubStatusNeedsAttention => 'Needs attention';
+
+  @override
+  String get unsubStatusStillReceiving => 'Still receiving';
+
+  @override
+  String unsubStatusWithDate(String status, String date) {
+    return '$status · $date';
+  }
+
+  @override
+  String unsubOpenLinkButton(String host) {
+    return 'Open page on $host';
+  }
+
+  @override
+  String unsubOpenEmailButton(String host) {
+    return 'Open email to $host';
+  }
+
+  @override
+  String get unsubRetryButton => 'Retry';
+
+  @override
+  String get unsubReasonHeadersUnavailable =>
+      'Couldn\'t read your latest email from this sender. Check your connection, then retry.';
+
+  @override
+  String get unsubReasonNoOption =>
+      'Their latest email has no unsubscribe option.';
+
+  @override
+  String unsubReasonServerRejected(int code) {
+    return 'The sender\'s server refused the request (HTTP $code).';
+  }
+
+  @override
+  String get unsubReasonServerRejectedNoCode =>
+      'The sender\'s server refused the request.';
+
+  @override
+  String get unsubReasonNoResponse =>
+      'The sender\'s server didn\'t respond. Try again later.';
+
+  @override
+  String get unsubReasonTooManyRedirects =>
+      'The request was redirected too many times.';
+
+  @override
+  String get unsubReasonInsecure =>
+      'The unsubscribe link isn\'t secure (not HTTPS), so it wasn\'t used.';
+
+  @override
+  String get unsubReasonCouldNotOpen => 'Couldn\'t open it on this device.';
+
+  @override
+  String get stillReceivingTitle => 'Still receiving';
+
+  @override
+  String get stillReceivingBody =>
+      'These senders emailed you after you asked them to stop.';
+
+  @override
+  String get stillReceivingEmpty =>
+      'No sender has emailed you after a request. Scan again in a few days to check.';
+
+  @override
+  String get stillReceivingRescan => 'Scan again';
+
+  @override
+  String stillReceivingDetail(String requested, String last) {
+    return 'Requested $requested · last email $last';
+  }
+
+  @override
+  String get stillReceivingTryAgain => 'Unsubscribe again';
+
+  @override
+  String get stillReceivingSenderStatus => 'Unsubscribe status';
+
+  @override
+  String get stillReceivingNoRequestYet =>
+      'You haven\'t unsubscribed from this sender yet.';
 
   @override
   String get reviewErrorNoCredentialsTitle => 'No mailbox connected';

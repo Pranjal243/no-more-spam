@@ -22,6 +22,7 @@ import '../../providers/imap/imap_config.dart';
 import '../../providers/imap/imap_fetch_result.dart';
 import '../../providers/imap/imap_reader_service.dart';
 import '../../providers/provider_preset.dart';
+import '../../unsubscribe/unsubscribe_session.dart';
 
 /// Callback fetching mailbox headers with cancellation and progress hooks.
 typedef ScanMailboxWithProgress = Future<List<MessageHeader>> Function(
@@ -948,6 +949,36 @@ final class ReviewDashboardController extends ChangeNotifier {
     final store = _aggregateStore ?? (await _resolveStores()).aggregateStore;
     if (store != null) {
       await store.saveAll(nextResult.aggregates);
+    }
+  }
+
+  /// Source of fresh unsubscribe headers for the stored mailbox (read-only
+  /// IMAP over TLS), or an always-failing source when none is connected.
+  Future<FreshUnsubscribeSource> createFreshUnsubscribeSource() async {
+    final credStore = _credentialStore ?? SecureCredentialStore();
+    try {
+      final matched = await _findStoredCredential(credStore);
+      final host = matched == null
+          ? null
+          : _resolveHost(matched.providerId, matched.credentials);
+      if (matched == null || host == null || host.isEmpty) {
+        return const UnavailableUnsubscribeSource();
+      }
+      return ImapFreshUnsubscribeSource(
+        ImapReaderService(
+          config: ImapConfig(
+            host: host,
+            port: matched.credentials.port,
+            email: matched.credentials.email,
+            appPassword: matched.credentials.secret,
+            providerId: matched.providerId,
+          ),
+          credentialStore: credStore,
+          clientFactory: _clientFactory,
+        ),
+      );
+    } on Object {
+      return const UnavailableUnsubscribeSource();
     }
   }
 

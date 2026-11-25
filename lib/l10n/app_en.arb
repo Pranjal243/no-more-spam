@@ -600,15 +600,6 @@
       }
     }
   },
-  "reviewNoExecutionNotice": "{count, plural, =1{1 sender selected} other{{count} senders selected}}. Unsubscribing from inside the app is coming soon.",
-  "@reviewNoExecutionNotice": {
-    "description": "Message confirming only selection state is stored in Step 5.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "reviewFilteredEmptyTitle": "No matching senders",
   "@reviewFilteredEmptyTitle": {
     "description": "Empty state heading when active category/search returns 0 senders."
@@ -644,10 +635,6 @@
   "reviewDeleteAccountPlaceholder": "Step-by-step account-deletion guides are coming soon.",
   "@reviewDeleteAccountPlaceholder": {
     "description": "Placeholder message when tapping Delete my account before Step 7."
-  },
-  "reviewStillReceivingPlaceholder": "Alerts for senders who keep emailing after you unsubscribe are coming soon.",
-  "@reviewStillReceivingPlaceholder": {
-    "description": "Placeholder message when tapping Still receiving before Step 6."
   },
   "reviewScanCancelButton": "Cancel",
   "@reviewScanCancelButton": {
@@ -689,6 +676,220 @@
   "reviewMemoryOnlyNotice": "Set a device passcode so results can be saved between launches.",
   "@reviewMemoryOnlyNotice": {
     "description": "Shown when results are kept for this session only because the device cannot protect them on disk."
+  },
+  "unsubConfirmTitle": "Unsubscribe from {count, plural, =1{1 sender} other{{count} senders}}?",
+  "@unsubConfirmTitle": {
+    "description": "Title of the confirmation sheet.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "unsubConfirmMethodSummary": "One-click: {oneClick} · Web link: {link} · Email: {email} · No option: {none}",
+  "@unsubConfirmMethodSummary": {
+    "description": "Counts per method in the confirmation sheet.",
+    "placeholders": {
+      "oneClick": {
+        "type": "int"
+      },
+      "link": {
+        "type": "int"
+      },
+      "email": {
+        "type": "int"
+      },
+      "none": {
+        "type": "int"
+      }
+    }
+  },
+  "unsubConfirmNothingDeleted": "Nothing is deleted from your mailbox. Off My List asks each sender to stop, using the unsubscribe option in your latest email from them.",
+  "@unsubConfirmNothingDeleted": {
+    "description": "Reassurance on the confirmation sheet."
+  },
+  "unsubConfirmLinkNote": "Web links and emails open one at a time when you tap them.",
+  "@unsubConfirmLinkNote": {
+    "description": "Explains that links and emails need a tap."
+  },
+  "unsubConfirmCancel": "Cancel",
+  "@unsubConfirmCancel": {
+    "description": "Cancel button."
+  },
+  "unsubConfirmProceed": "Unsubscribe from {count}",
+  "@unsubConfirmProceed": {
+    "description": "Confirm button.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "unsubResultsTitle": "Unsubscribe results",
+  "@unsubResultsTitle": {
+    "description": "Title of the results page."
+  },
+  "unsubResultsSummary": "Requested: {requested} · Opened: {opened} · Needs attention: {attention}",
+  "@unsubResultsSummary": {
+    "description": "Summary counts on the results page.",
+    "placeholders": {
+      "requested": {
+        "type": "int"
+      },
+      "opened": {
+        "type": "int"
+      },
+      "attention": {
+        "type": "int"
+      }
+    }
+  },
+  "unsubResultsHonestNote": "Requested means the sender received your request. Most stop within a few days; scan again later to see who is still emailing.",
+  "@unsubResultsHonestNote": {
+    "description": "Explains what Requested means."
+  },
+  "unsubResultsDone": "Done",
+  "@unsubResultsDone": {
+    "description": "Closes the results page."
+  },
+  "unsubStatusPending": "Pending",
+  "@unsubStatusPending": {
+    "description": "Status label."
+  },
+  "unsubStatusWaiting": "Waiting for you",
+  "@unsubStatusWaiting": {
+    "description": "Status when a link or email is ready to open."
+  },
+  "unsubStatusRequested": "Requested",
+  "@unsubStatusRequested": {
+    "description": "Status label: one-click request accepted (not done)."
+  },
+  "unsubStatusOpenedLink": "Opened link",
+  "@unsubStatusOpenedLink": {
+    "description": "Status label after opening the unsubscribe page."
+  },
+  "unsubStatusOpenedEmail": "Email opened",
+  "@unsubStatusOpenedEmail": {
+    "description": "Status label after opening the prefilled email."
+  },
+  "unsubStatusNeedsAttention": "Needs attention",
+  "@unsubStatusNeedsAttention": {
+    "description": "Status label."
+  },
+  "unsubStatusStillReceiving": "Still receiving",
+  "@unsubStatusStillReceiving": {
+    "description": "Status label: mail arrived after the request."
+  },
+  "unsubStatusWithDate": "{status} · {date}",
+  "@unsubStatusWithDate": {
+    "description": "Status with its date.",
+    "placeholders": {
+      "status": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "unsubOpenLinkButton": "Open page on {host}",
+  "@unsubOpenLinkButton": {
+    "description": "Opens the unsubscribe page; shows only the host.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "unsubOpenEmailButton": "Open email to {host}",
+  "@unsubOpenEmailButton": {
+    "description": "Opens the prefilled email; shows only the mail domain.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "unsubRetryButton": "Retry",
+  "@unsubRetryButton": {
+    "description": "Retry one sender."
+  },
+  "unsubReasonHeadersUnavailable": "Couldn't read your latest email from this sender. Check your connection, then retry.",
+  "@unsubReasonHeadersUnavailable": {
+    "description": "Needs-attention reason."
+  },
+  "unsubReasonNoOption": "Their latest email has no unsubscribe option.",
+  "@unsubReasonNoOption": {
+    "description": "Needs-attention reason."
+  },
+  "unsubReasonServerRejected": "The sender's server refused the request (HTTP {code}).",
+  "@unsubReasonServerRejected": {
+    "description": "Needs-attention reason.",
+    "placeholders": {
+      "code": {
+        "type": "int"
+      }
+    }
+  },
+  "unsubReasonServerRejectedNoCode": "The sender's server refused the request.",
+  "@unsubReasonServerRejectedNoCode": {
+    "description": "Needs-attention reason without a status code."
+  },
+  "unsubReasonNoResponse": "The sender's server didn't respond. Try again later.",
+  "@unsubReasonNoResponse": {
+    "description": "Needs-attention reason."
+  },
+  "unsubReasonTooManyRedirects": "The request was redirected too many times.",
+  "@unsubReasonTooManyRedirects": {
+    "description": "Needs-attention reason."
+  },
+  "unsubReasonInsecure": "The unsubscribe link isn't secure (not HTTPS), so it wasn't used.",
+  "@unsubReasonInsecure": {
+    "description": "Needs-attention reason."
+  },
+  "unsubReasonCouldNotOpen": "Couldn't open it on this device.",
+  "@unsubReasonCouldNotOpen": {
+    "description": "Needs-attention reason."
+  },
+  "stillReceivingTitle": "Still receiving",
+  "@stillReceivingTitle": {
+    "description": "Title of the Still receiving view."
+  },
+  "stillReceivingBody": "These senders emailed you after you asked them to stop.",
+  "@stillReceivingBody": {
+    "description": "Explanation in the Still receiving view."
+  },
+  "stillReceivingEmpty": "No sender has emailed you after a request. Scan again in a few days to check.",
+  "@stillReceivingEmpty": {
+    "description": "Empty state."
+  },
+  "stillReceivingRescan": "Scan again",
+  "@stillReceivingRescan": {
+    "description": "Runs a new scan to update Still receiving."
+  },
+  "stillReceivingDetail": "Requested {requested} · last email {last}",
+  "@stillReceivingDetail": {
+    "description": "Request and last email dates.",
+    "placeholders": {
+      "requested": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "stillReceivingTryAgain": "Unsubscribe again",
+  "@stillReceivingTryAgain": {
+    "description": "Selects the sender to unsubscribe again."
+  },
+  "stillReceivingSenderStatus": "Unsubscribe status",
+  "@stillReceivingSenderStatus": {
+    "description": "Heading for one sender's status."
+  },
+  "stillReceivingNoRequestYet": "You haven't unsubscribed from this sender yet.",
+  "@stillReceivingNoRequestYet": {
+    "description": "Sender has no request."
   },
   "reviewErrorNoCredentialsTitle": "No mailbox connected",
   "@reviewErrorNoCredentialsTitle": {

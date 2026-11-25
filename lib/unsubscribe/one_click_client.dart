@@ -35,6 +35,13 @@ final class OneClickOutcome {
   final int? httpStatus;
 }
 
+/// Sends one RFC 8058 one-click request (implemented by
+/// [OneClickUnsubscribeClient]; faked in widget tests).
+abstract interface class OneClickRequester {
+  /// Sends the request to [target] and reports the outcome.
+  Future<OneClickOutcome> send(Uri target);
+}
+
 /// Sends RFC 8058 one-click unsubscribe requests.
 ///
 /// - HTTPS only, for the target and every redirect.
@@ -45,7 +52,7 @@ final class OneClickOutcome {
 /// - No cookies are stored or sent, and no identifying headers: the
 ///   User-Agent header is removed and nothing else is added.
 /// - Response bodies are discarded unread.
-final class OneClickUnsubscribeClient {
+final class OneClickUnsubscribeClient implements OneClickRequester {
   /// Creates a [OneClickUnsubscribeClient].
   OneClickUnsubscribeClient({
     this.timeout = const Duration(seconds: 8),
@@ -81,6 +88,7 @@ final class OneClickUnsubscribeClient {
   }
 
   /// Sends the one-click request to [target].
+  @override
   Future<OneClickOutcome> send(Uri target) async {
     var uri = target;
     var method = 'POST';
