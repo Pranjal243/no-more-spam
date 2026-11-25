@@ -301,7 +301,6 @@ class _ReviewScreenState extends State<ReviewScreen>
       case ReviewFlowStage.empty:
         return _ReviewEmptyState(
           scanIssue: _controller.scanIssue,
-          errorMessage: _controller.errorMessage,
           canScan: _controller.hasStoredCredentials,
           onScan: _handleScan,
           onOpenConnect: widget.onOpenConnect,
@@ -353,35 +352,44 @@ class _ReviewScreenState extends State<ReviewScreen>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Row(
+                      // Wraps the buttons below the title when large text
+                      // leaves no room, instead of squeezing the title.
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 4,
                         children: <Widget>[
-                          Expanded(
-                            child: Text(
-                              l10n.reviewPlaceholderTitle,
-                              style: theme.textTheme.headlineSmall,
-                            ),
+                          Text(
+                            l10n.reviewPlaceholderTitle,
+                            style: theme.textTheme.headlineSmall,
                           ),
-                          IconButton(
-                            key: const Key('review_rescan_button'),
-                            tooltip: l10n.reviewRescanButton,
-                            constraints: const BoxConstraints(
-                              minWidth: 48,
-                              minHeight: 48,
-                            ),
-                            onPressed: _controller.hasStoredCredentials
-                                ? () => unawaited(_handleScan())
-                                : null,
-                            icon: const Icon(Icons.refresh),
-                          ),
-                          const SizedBox(width: 4),
-                          OutlinedButton.icon(
-                            key: const Key('review_view_summary_button'),
-                            onPressed: _controller.openSummary,
-                            icon: const Icon(Icons.summarize_outlined),
-                            label: Text(l10n.reviewViewSummaryButton),
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(48, 48),
-                            ),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              IconButton(
+                                key: const Key('review_rescan_button'),
+                                tooltip: l10n.reviewRescanButton,
+                                constraints: const BoxConstraints(
+                                  minWidth: 48,
+                                  minHeight: 48,
+                                ),
+                                onPressed: _controller.hasStoredCredentials
+                                    ? () => unawaited(_handleScan())
+                                    : null,
+                                icon: const Icon(Icons.refresh),
+                              ),
+                              const SizedBox(width: 4),
+                              OutlinedButton.icon(
+                                key: const Key('review_view_summary_button'),
+                                onPressed: _controller.openSummary,
+                                icon: const Icon(Icons.summarize_outlined),
+                                label: Text(l10n.reviewViewSummaryButton),
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(48, 48),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -390,7 +398,6 @@ class _ReviewScreenState extends State<ReviewScreen>
                         const SizedBox(height: 10),
                         _ScanIssueNoticeCard(
                           scanIssue: _controller.scanIssue,
-                          errorMessage: _controller.errorMessage,
                           onOpenConnect: widget.onOpenConnect,
                           onDismiss: _controller.clearScanIssue,
                         ),
@@ -427,14 +434,38 @@ class _ReviewScreenState extends State<ReviewScreen>
                         onSortChanged: _controller.setSortOption,
                       ),
                       const SizedBox(height: 12),
-                      _KeepFavoritesPromptCard(
-                        categoryLabel: activeCategoryLabel,
-                        keptCount: keptInCategory,
-                        remainingCount: restInCategory,
-                        onBulkSelectRest: () {
-                          _controller.bulkSelectRestToUnsubscribe();
-                        },
-                      ),
+                      // Keeping favourites is per category: bulk-selecting
+                      // "the rest" of All would also select finance, travel
+                      // and other senders the user never looked at.
+                      if (activeCategory == null)
+                        Row(
+                          key: const Key('review_keep_prompt_hint'),
+                          children: <Widget>[
+                            Icon(
+                              Icons.star_outline,
+                              size: 18,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                l10n.reviewKeepPromptPickCategory,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
+                      else
+                        _KeepFavoritesPromptCard(
+                          categoryLabel: activeCategoryLabel,
+                          keptCount: keptInCategory,
+                          remainingCount: restInCategory,
+                          onBulkSelectRest: () {
+                            _controller.bulkSelectRestToUnsubscribe();
+                          },
+                        ),
                     ],
                   ),
                 ),
@@ -504,14 +535,12 @@ class _ReviewScreenState extends State<ReviewScreen>
 class _ReviewEmptyState extends StatelessWidget {
   const _ReviewEmptyState({
     required this.scanIssue,
-    required this.errorMessage,
     required this.canScan,
     required this.onScan,
     required this.onOpenConnect,
   });
 
   final ReviewScanIssue scanIssue;
-  final String? errorMessage;
   final bool canScan;
   final Future<void> Function() onScan;
   final VoidCallback? onOpenConnect;
@@ -570,7 +599,6 @@ class _ReviewEmptyState extends StatelessWidget {
                 const SizedBox(height: 16),
                 _ScanIssueNoticeCard(
                   scanIssue: scanIssue,
-                  errorMessage: errorMessage,
                   onOpenConnect: onOpenConnect,
                 ),
               ],
@@ -601,7 +629,8 @@ class _ReviewEmptyState extends StatelessWidget {
               ),
               if (!canScan &&
                   onOpenConnect != null &&
-                  scanIssue != ReviewScanIssue.authFailed) ...<Widget>[
+                  scanIssue != ReviewScanIssue.authFailed &&
+                  scanIssue != ReviewScanIssue.noCredentials) ...<Widget>[
                 const SizedBox(height: 8),
                 TextButton(
                   key: const Key('review_connect_mailbox_button'),
@@ -621,13 +650,11 @@ class _ReviewEmptyState extends StatelessWidget {
 class _ScanIssueNoticeCard extends StatelessWidget {
   const _ScanIssueNoticeCard({
     required this.scanIssue,
-    required this.errorMessage,
     required this.onOpenConnect,
     this.onDismiss,
   });
 
   final ReviewScanIssue scanIssue;
-  final String? errorMessage;
   final VoidCallback? onOpenConnect;
   final VoidCallback? onDismiss;
 
@@ -642,7 +669,7 @@ class _ScanIssueNoticeCard extends StatelessWidget {
     var foreground = scheme.onErrorContainer;
     var icon = Icons.error_outline;
     String? title;
-    var body = errorMessage ?? l10n.errorGeneric;
+    var body = l10n.reviewErrorScanFailedBody;
     var showReconnect = false;
 
     switch (scanIssue) {
@@ -657,6 +684,16 @@ class _ScanIssueNoticeCard extends StatelessWidget {
         title = l10n.reviewErrorAuthFailedTitle;
         body = l10n.reviewErrorAuthFailedBody;
         showReconnect = onOpenConnect != null;
+      case ReviewScanIssue.noCredentials:
+        cardKey = const Key('review_error_no_credentials');
+        icon = Icons.link_off_outlined;
+        title = l10n.reviewErrorNoCredentialsTitle;
+        body = l10n.reviewScanConnectPrompt;
+        showReconnect = onOpenConnect != null;
+      case ReviewScanIssue.loadFailed:
+        cardKey = const Key('review_error_load_failed');
+        title = l10n.reviewErrorLoadFailedTitle;
+        body = l10n.reviewErrorLoadFailedBody;
       case ReviewScanIssue.cancelled:
         cardKey = const Key('review_scan_cancelled_notice');
         background = scheme.secondaryContainer;
@@ -665,6 +702,8 @@ class _ScanIssueNoticeCard extends StatelessWidget {
         body = l10n.reviewScanCancelledNotice;
       case ReviewScanIssue.otherError:
         cardKey = const Key('review_error_generic');
+        title = l10n.reviewErrorScanFailedTitle;
+        body = l10n.reviewErrorScanFailedBody;
       case ReviewScanIssue.noResults:
         cardKey = const Key('review_empty_no_results');
         background = scheme.secondaryContainer;
@@ -770,33 +809,47 @@ class _DashboardSummaryCards extends StatelessWidget {
     final colors = noiseBadgeColors(scheme, noiseLevel);
     final levelText = localizedNoiseLevel(l10n, noiseLevel);
 
+    final noiseTile = _MetricTile(
+      label: l10n.reviewSummaryNoiseLabel,
+      value: '$noiseScore',
+      badge: levelText,
+      badgeBackground: colors.background,
+      badgeForeground: colors.foreground,
+    );
+    final sendersTile = _MetricTile(
+      label: l10n.reviewSummarySendersLabel,
+      value: sendersFound.toString(),
+    );
+    final monthlyTile = _MetricTile(
+      label: l10n.reviewSummaryMonthlyLabel,
+      value: formatMonthlyRate(monthlyEmails),
+    );
+
+    // Three tiles side by side are too narrow for large accessibility text
+    // (words would break mid-word), so they stack.
+    final largeText = MediaQuery.textScalerOf(context).scale(14) / 14 >= 1.3;
+    if (largeText) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          noiseTile,
+          const SizedBox(height: 8),
+          sendersTile,
+          const SizedBox(height: 8),
+          monthlyTile,
+        ],
+      );
+    }
+
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Expanded(
-            child: _MetricTile(
-              label: l10n.reviewSummaryNoiseLabel,
-              value: '$noiseScore',
-              badge: levelText,
-              badgeBackground: colors.background,
-              badgeForeground: colors.foreground,
-            ),
-          ),
+          Expanded(child: noiseTile),
           const SizedBox(width: 8),
-          Expanded(
-            child: _MetricTile(
-              label: l10n.reviewSummarySendersLabel,
-              value: sendersFound.toString(),
-            ),
-          ),
+          Expanded(child: sendersTile),
           const SizedBox(width: 8),
-          Expanded(
-            child: _MetricTile(
-              label: l10n.reviewSummaryMonthlyLabel,
-              value: formatMonthlyRate(monthlyEmails),
-            ),
-          ),
+          Expanded(child: monthlyTile),
         ],
       ),
     );
@@ -830,7 +883,7 @@ class _MetricTile extends StatelessWidget {
       label: semanticText,
       child: ExcludeSemantics(
         child: Container(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
             color: scheme.surfaceContainerLow,
             borderRadius: BorderRadius.circular(12),
@@ -846,34 +899,41 @@ class _MetricTile extends StatelessWidget {
                   color: scheme.onSurfaceVariant,
                 ),
               ),
-              const SizedBox(height: 6),
-              Text(
-                value,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: scheme.onSurface,
-                ),
-              ),
-              if (badge != null) ...<Widget>[
-                const SizedBox(height: 4),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: badgeBackground,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    badge!,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: badgeForeground,
-                      fontWeight: FontWeight.w600,
+              const SizedBox(height: 4),
+              // Value and level badge share a line; the badge wraps below
+              // only when there is no room.
+              Wrap(
+                spacing: 6,
+                runSpacing: 2,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: <Widget>[
+                  Text(
+                    value,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: scheme.onSurface,
                     ),
                   ),
-                ),
-              ],
+                  if (badge != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: badgeBackground,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        badge!,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: badgeForeground,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ],
           ),
         ),
@@ -898,6 +958,9 @@ class _ProminentEntryPointsRow extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
+        // Phones get compact side-by-side cards so the sender list starts
+        // sooner; wider screens keep the descriptive cards.
+        final compact = constraints.maxWidth < 520;
         final stillCard = _QuickActionCard(
           buttonKey: const Key('review_still_receiving_button'),
           icon: Icons.notifications_active_outlined,
@@ -906,6 +969,7 @@ class _ProminentEntryPointsRow extends StatelessWidget {
           backgroundColor: scheme.secondaryContainer,
           foregroundColor: scheme.onSecondaryContainer,
           onTap: onStillReceiving,
+          compact: compact,
         );
         final deleteCard = _QuickActionCard(
           buttonKey: const Key('review_delete_account_button'),
@@ -915,24 +979,18 @@ class _ProminentEntryPointsRow extends StatelessWidget {
           backgroundColor: scheme.tertiaryContainer,
           foregroundColor: scheme.onTertiaryContainer,
           onTap: onDeleteAccount,
+          compact: compact,
         );
 
-        if (constraints.maxWidth >= 520) {
-          return Row(
+        return IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Expanded(child: stillCard),
-              const SizedBox(width: 10),
+              SizedBox(width: compact ? 8 : 10),
               Expanded(child: deleteCard),
             ],
-          );
-        }
-
-        return Column(
-          children: <Widget>[
-            stillCard,
-            const SizedBox(height: 8),
-            deleteCard,
-          ],
+          ),
         );
       },
     );
@@ -948,7 +1006,12 @@ class _QuickActionCard extends StatelessWidget {
     required this.backgroundColor,
     required this.foregroundColor,
     required this.onTap,
+    this.compact = false,
   });
+
+  /// Phone layout: icon and title only, so both cards fit side by side.
+  /// The subtitle stays in the screen-reader label.
+  final bool compact;
 
   final Key buttonKey;
   final IconData icon;
@@ -975,39 +1038,55 @@ class _QuickActionCard extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 56),
             child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 12,
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? 10 : 14,
+                vertical: compact ? 8 : 12,
               ),
               child: ExcludeSemantics(
-                child: Row(
-                  children: <Widget>[
-                    Icon(icon, color: foregroundColor),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                child: compact
+                    ? Row(
                         children: <Widget>[
-                          Text(
-                            title,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              color: foregroundColor,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            subtitle,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: foregroundColor,
+                          Icon(icon, color: foregroundColor, size: 20),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              title,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                color: foregroundColor,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ],
+                      )
+                    : Row(
+                        children: <Widget>[
+                          Icon(icon, color: foregroundColor),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Text(
+                                  title,
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    color: foregroundColor,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  subtitle,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: foregroundColor,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(Icons.chevron_right, color: foregroundColor),
+                        ],
                       ),
-                    ),
-                    Icon(Icons.chevron_right, color: foregroundColor),
-                  ],
-                ),
               ),
             ),
           ),
@@ -1169,6 +1248,7 @@ class _SearchAndSortBar extends StatelessWidget {
           ),
         );
 
+        final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
         if (constraints.maxWidth >= 520) {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1176,6 +1256,18 @@ class _SearchAndSortBar extends StatelessWidget {
               Expanded(flex: 3, child: searchField),
               const SizedBox(width: 10),
               Expanded(flex: 2, child: sortField),
+            ],
+          );
+        }
+        // Phones at normal text size: one row, so the sender list starts
+        // sooner. Large accessibility text keeps the stacked layout.
+        if (constraints.maxWidth >= 340 && textScale < 1.3) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Expanded(child: searchField),
+              const SizedBox(width: 8),
+              Expanded(child: sortField),
             ],
           );
         }
@@ -1595,6 +1687,53 @@ class _StickySelectionBar extends StatelessWidget {
     final selectedText = l10n.reviewStickySelectedCount(unsubscribeCount);
     final keptText = l10n.reviewStickyKeptCount(keepCount);
 
+    final counts = Semantics(
+      liveRegion: true,
+      container: true,
+      label: '$selectedText, $keptText',
+      child: ExcludeSemantics(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              selectedText,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: scheme.onSurface,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            Text(
+              keptText,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final buttons = <Widget>[
+      if (unsubscribeCount > 0)
+        TextButton(
+          key: const Key('review_sticky_clear_button'),
+          onPressed: onClear,
+          style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+          child: Text(l10n.reviewStickyClearLabel),
+        ),
+      FilledButton(
+        key: const Key('review_sticky_proceed_button'),
+        onPressed: unsubscribeCount == 0 ? null : onProceed,
+        style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+        child: Text(l10n.reviewStickyProceedLabel(unsubscribeCount)),
+      ),
+    ];
+
+    // With large accessibility text the counts and the buttons no longer fit
+    // on one line, so they stack.
+    final stacked = MediaQuery.textScalerOf(context).scale(14) / 14 >= 1.3;
+
     return Material(
       key: const Key('review_sticky_action_bar'),
       elevation: 4,
@@ -1603,51 +1742,32 @@ class _StickySelectionBar extends StatelessWidget {
         top: false,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: Row(
-            children: <Widget>[
-              Expanded(
-                child: Semantics(
-                  liveRegion: true,
-                  container: true,
-                  label: '$selectedText, $keptText',
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        selectedText,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          color: scheme.onSurface,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      Text(
-                        keptText,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
+          child: stacked
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    counts,
+                    const SizedBox(height: 8),
+                    // Buttons move onto their own lines rather than overflow.
+                    OverflowBar(
+                      spacing: 8,
+                      overflowSpacing: 4,
+                      alignment: MainAxisAlignment.end,
+                      overflowAlignment: OverflowBarAlignment.end,
+                      children: buttons,
+                    ),
+                  ],
+                )
+              : Row(
+                  children: <Widget>[
+                    Expanded(child: counts),
+                    for (final button in buttons) ...<Widget>[
+                      const SizedBox(width: 8),
+                      button,
                     ],
-                  ),
+                  ],
                 ),
-              ),
-              if (unsubscribeCount > 0) ...<Widget>[
-                TextButton(
-                  key: const Key('review_sticky_clear_button'),
-                  onPressed: onClear,
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  child: Text(l10n.reviewStickyClearLabel),
-                ),
-                const SizedBox(width: 8),
-              ],
-              FilledButton(
-                key: const Key('review_sticky_proceed_button'),
-                onPressed: unsubscribeCount == 0 ? null : onProceed,
-                style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
-                child: Text(l10n.reviewStickyProceedLabel(unsubscribeCount)),
-              ),
-            ],
-          ),
         ),
       ),
     );

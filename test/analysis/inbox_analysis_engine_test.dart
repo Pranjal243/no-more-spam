@@ -524,4 +524,192 @@ void main() {
       );
     });
   });
+
+  group('InboxAnalysisEngine.mergeAggregates', () {
+    SenderAggregate agg({
+      required int count,
+      required DateTime first,
+      required DateTime last,
+      UnsubscribeMethod method = UnsubscribeMethod.none,
+      String? url,
+      SenderCategory category = SenderCategory.newsletters,
+      double confidence = 0.5,
+      SenderCategory? override,
+      String key = 'list:weekly.news.example',
+    }) =>
+        SenderAggregate(
+          senderAddress: 'digest@news.example',
+          senderKey: key,
+          messageCount: count,
+          firstReceivedAt: first,
+          lastReceivedAt: last,
+          hasListUnsubscribe: method != UnsubscribeMethod.none,
+          hasOneClickUnsubscribe: method == UnsubscribeMethod.oneClick,
+          unsubscribeMethod: method,
+          unsubscribeUrl: url,
+          category: category,
+          categoryConfidence: confidence,
+          userCategoryOverride: override,
+        );
+
+    test('adds counts, widens the window and recomputes the monthly rate', () {
+      final merged = InboxAnalysisEngine.mergeAggregates(
+        <SenderAggregate>[
+          agg(
+            count: 4,
+            first: DateTime.utc(2026, 8),
+            last: DateTime.utc(2026, 8, 31),
+          ),
+        ],
+        <SenderAggregate>[
+          agg(
+            count: 2,
+            first: DateTime.utc(2026, 10, 15),
+            last: DateTime.utc(2026, 10, 30),
+          ),
+        ],
+      ).single;
+
+      expect(merged.messageCount, 6);
+      expect(merged.firstReceivedAt, DateTime.utc(2026, 8));
+      expect(merged.lastReceivedAt, DateTime.utc(2026, 10, 30));
+      expect(
+        merged.emailsPerMonth,
+        InboxAnalysisEngine.monthlyRate(
+          messageCount: 6,
+          firstSeen: DateTime.utc(2026, 8),
+          lastSeen: DateTime.utc(2026, 10, 30),
+        ),
+      );
+    });
+
+    test('newest unsubscribe details win; older ones fill gaps', () {
+      final merged = InboxAnalysisEngine.mergeAggregates(
+        <SenderAggregate>[
+          agg(
+            count: 1,
+            first: DateTime.utc(2026, 9),
+            last: DateTime.utc(2026, 9),
+            method: UnsubscribeMethod.https,
+            url: 'https://news.example/old',
+          ),
+        ],
+        <SenderAggregate>[
+          agg(
+            count: 1,
+            first: DateTime.utc(2026, 10),
+            last: DateTime.utc(2026, 10),
+            method: UnsubscribeMethod.oneClick,
+            url: 'https://news.example/new',
+          ),
+        ],
+      ).single;
+      expect(merged.unsubscribeMethod, UnsubscribeMethod.oneClick);
+      expect(merged.unsubscribeUrl, 'https://news.example/new');
+
+      final keptOld = InboxAnalysisEngine.mergeAggregates(
+        <SenderAggregate>[
+          agg(
+            count: 1,
+            first: DateTime.utc(2026, 9),
+            last: DateTime.utc(2026, 9),
+            method: UnsubscribeMethod.https,
+            url: 'https://news.example/old',
+          ),
+        ],
+        <SenderAggregate>[
+          agg(
+            count: 1,
+            first: DateTime.utc(2026, 10),
+            last: DateTime.utc(2026, 10),
+          ),
+        ],
+      ).single;
+      expect(keptOld.unsubscribeMethod, UnsubscribeMethod.https);
+      expect(keptOld.unsubscribeUrl, 'https://news.example/old');
+    });
+
+    test('keeps user overrides and the more confident classification', () {
+      final merged = InboxAnalysisEngine.mergeAggregates(
+        <SenderAggregate>[
+          agg(
+            count: 9,
+            first: DateTime.utc(2026, 9),
+            last: DateTime.utc(2026, 9, 20),
+            confidence: 0.9,
+            override: SenderCategory.forums,
+          ),
+        ],
+        <SenderAggregate>[
+          agg(
+            count: 1,
+            first: DateTime.utc(2026, 10),
+            last: DateTime.utc(2026, 10),
+            category: SenderCategory.promotions,
+            confidence: 0.4,
+          ),
+        ],
+      ).single;
+      expect(merged.category, SenderCategory.newsletters);
+      expect(merged.categoryConfidence, 0.9);
+      expect(merged.userCategoryOverride, SenderCategory.forums);
+    });
+
+    test('senders present on only one side pass through unchanged', () {
+      final existingOnly = agg(
+        count: 3,
+        first: DateTime.utc(2026, 9),
+        last: DateTime.utc(2026, 9, 9),
+        key: 'domain:old.example',
+      );
+      final freshOnly = agg(
+        count: 1,
+        first: DateTime.utc(2026, 10),
+        last: DateTime.utc(2026, 10),
+        key: 'domain:new.example',
+      );
+      final merged = InboxAnalysisEngine.mergeAggregates(
+        <SenderAggregate>[existingOnly],
+        <SenderAggregate>[freshOnly],
+      );
+      expect(merged, hasLength(2));
+      expect(merged, containsAll(<SenderAggregate>[existingOnly, freshOnly]));
+    });
+
+    test('analyzeAndPersist replaces without merge and merges with it',
+        () async {
+      final dir = await Directory.systemTemp.createTemp('offlist_merge_');
+      addTearDown(() => dir.delete(recursive: true));
+      final store = FileLocalDataStore(dir);
+      const engine = InboxAnalysisEngine(useIsolate: false);
+      MessageHeader header(int uid, int day) => MessageHeader(
+            uid: uid,
+            fromAddress: 'Weekly <digest@news.example>',
+            subject: 'never persisted $uid',
+            date: DateTime.utc(2026, 10, day),
+            listId: '<weekly.news.example>',
+          );
+
+      await engine.analyzeAndPersist(
+        <MessageHeader>[header(1, 1), header(2, 2)],
+        aggregateStore: store,
+      );
+      final merged = await engine.analyzeAndPersist(
+        <MessageHeader>[header(3, 3)],
+        aggregateStore: store,
+        mergeWithExisting: true,
+      );
+      expect(merged.senders.single.messageCount, 3);
+      expect((await store.loadAll()).single.messageCount, 3);
+
+      final replaced = await engine.analyzeAndPersist(
+        <MessageHeader>[header(4, 4)],
+        aggregateStore: store,
+      );
+      expect(replaced.senders.single.messageCount, 1);
+      final raw =
+          await File('${dir.path}/inbox_reset_state.json').readAsString();
+      expect(raw, isNot(contains('never persisted')));
+    });
+  });
 }

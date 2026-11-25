@@ -34,8 +34,17 @@ final class OnboardingSessionController extends ChangeNotifier {
   /// Marks [guide] as verified and connected.
   void markConnected(ProviderGuide guide) {
     _connectedGuide = guide;
+    _connectionCount++;
     notifyListeners();
   }
+
+  int _connectionCount = 0;
+
+  /// Increments every time a mailbox is (re)connected through the wizard.
+  ///
+  /// Listeners compare it to detect a fresh connection, after which a saved
+  /// incremental-sync checkpoint may belong to a different account.
+  int get connectionCount => _connectionCount;
 
   /// Clears stored credentials, local sync/aggregate stores, and wizard step.
   Future<void> wipeAll() async {

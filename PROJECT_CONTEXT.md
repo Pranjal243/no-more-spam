@@ -25,35 +25,43 @@ Off My List is a privacy-first iOS and Android app (Flutter/Dart) that connects 
 
 ## Progress Table (Steps 1–11)
 
-| Step | Scope | Status | Summary |
+Last reviewed: 2026-11-24, against `main` at `4ceedfb` (PR #6 merged). Step numbering follows the owner's handover plan.
+
+| Step | Scope | Status | Real state in the repo |
 | --- | --- | --- | --- |
-| 1 | Project Scaffold & Architecture | Done | Core domain models, `EmailProvider` presets/registry, M3 theme, ARB l10n, CI, and strict privacy guard. |
-| 2 | Local, Read-Only IMAP Module | Done | `ImapReaderService` using `EXAMINE` + `BODY.PEEK`, `UIDVALIDITY`/retry handling, `SecureCredentialStore`, and `FileLocalDataStore`. |
-| 3 | One-Time Setup Wizard & Sign-In Fix | Done | Data-driven Gmail/Yahoo/iCloud setup guides, email validation/mismatch hints, `"Signing in as"` Edit link, and clear `AuthFailed` copy. |
-| 4 | Local Analysis Engine | Done | Isolate header grouping (`List-Id` + domain), RFC 2047/8058 parsing, deterministic categorization, Noise Score, and top-10 senders. |
-| 5 | Free Scan Summary & Review Dashboard | Done | Credential-gated scan with progress/cancel, offline/expired/empty states, free Scan Summary, lazy Review dashboard, Keep/Unsubscribe state, and Step 6/7 placeholders (debug screen removed). |
-| 6 | Still-Receiving Detection & Tracking | Not started | Track unsubscribed timestamps and highlight senders still emailing afterward. |
-| 7 | Curated Account-Deletion Guides & Site | Not started | Curated `deletion-guides.json`, in-app deletion walkthroughs, and static verified-guides website. |
-| 8 | One-Click / HTTPS / Mailto Execution | Not started | Execute user-confirmed unsubscribes on-device with audit log and retry handling. |
-| 9 | Pro Entitlements & Store Billing Config | Not started | StoreKit / Google Play Billing integration, free limits, Yearly/Monthly/7-day/Lifetime tiers, and paywall triggers. |
-| 10 | iOS-First Polish, Store Readiness & Release | Not started | iOS TestFlight polish, icons/splash polish, accessibility audit, and Android release prep. |
-| 11 | Launch Landing Page & Store Assets | Not started | Static landing page with waitlist, privacy policy page, store listings, screenshots, and demo script. |
+| 1 | Scaffold & architecture | Done | Domain models, `EmailProvider` presets/registry, M3 theme, ARB l10n, CI with privacy guard and gitleaks. |
+| 2 | Read-only IMAP module & secure storage | Done | `ImapReaderService` (`EXAMINE` + `BODY.PEEK`, UIDVALIDITY/retry, cancellation, batched `UID FETCH`), `SecureCredentialStore`, `FileLocalDataStore` (sync state + per-sender aggregates only). |
+| 3 | Guided setup wizard & finish/clean-up | Done | Data-driven Gmail/Yahoo/iCloud guides, email validation and domain-mismatch hint, "Signing in as" with Edit, clearer `AuthFailed` copy, Finish screen that wipes credentials and local data. Verified on the iOS simulator with a real Gmail account. |
+| 4 | Local analysis engine | Done | Isolate-based grouping (`List-Id` + domain), RFC 2047/8058 parsing, deterministic categories, Noise Score. The debug-only scan inspector was removed when the integrated scan flow landed (`251d423`). |
+| 5 | Free Scan Summary & Review dashboard | Done (in review) | Scan Summary, Review dashboard (tabs, search, sort, editable category), per-sender Still receiving / Delete my account placeholders, per-category Keep 1–2 + bulk-select with sticky counts (selection in memory only), credential-gated scan with progress/Cancel and localized no-results/offline/expired/no-mailbox/load-failed states. Incremental IMAP sync from the saved checkpoint (merge into saved aggregates; full re-scan after UIDVALIDITY change or a new connection). Phone-sized header, no overflow up to 200% text, WCAG AA contrast and 48dp tap targets tested in light and dark. "Wipe local data" now really deletes saved aggregates. |
+| 6 | Unsubscribe execution & still-receiving | Not started | Only the "Still receiving" placeholder buttons and the selection hand-off exist. |
+| 7 | Account-deletion guides & guide site | Not started | Only the "Delete my account" placeholder buttons exist; no `deletion-guides.json` yet. |
+| 8 | Privacy docs | Not started | Privacy rules live in this file and the README only; no privacy policy or data-flow docs. |
+| 9 | In-app purchases | Not started | Pricing shape recorded in D-003; no billing code. |
+| 10 | Hardening | Not started | Release signing, store-readiness and a full accessibility pass pending. |
+| 11 | Launch assets | Not started | Landing page, store listings, screenshots, demo script (D-007). |
 
 ## Open Items
-- **Leftover web scaffolding to remove:** Remove root template web/Vite artifacts (`index.html`, `package.json`, `bun.lock`, `tsconfig.json`, `vite.config.ts`, `src/`) before release packaging.
-- **Final app name & bundle ID:** Confirm final public brand/display name and finalize iOS `PRODUCT_BUNDLE_IDENTIFIER` / `CFBundleName` (`inbox_reset`) alongside Android `applicationId` (`com.inboxreset.app`).
-- **Guides to verify:** Re-verify live provider app-password URLs/steps in `assets/guides/provider_guides.json` (`lastVerified: 2026-11-01`) and author/verify `assets/guides/deletion-guides.json` for Step 7.
-- **Store accounts to create:** Set up Apple Developer Program (App Store Connect / TestFlight / StoreKit) and Google Play Console (Play Billing) developer accounts for Steps 9–10.
+- **Final app name & bundle ID (owner decision):** "Off My List" and `com.offlist.app` (iOS `PRODUCT_BUNDLE_IDENTIFIER`, Android `applicationId`/`namespace`) are placeholders. Decide the final name and ID **before any TestFlight or Play upload**; the ID becomes permanent at first store upload. The Dart package name stays `inbox_reset` unless decided otherwise.
+- **Guides to verify:** Re-check the live app-password URLs and steps in `assets/guides/provider_guides.json` (Gmail `myaccount.google.com/apppasswords`, Yahoo `login.yahoo.com/myaccount/security/`, Apple `account.apple.com`; all `lastVerified: 2026-11-01`). Author and verify `assets/guides/deletion-guides.json` in Step 7.
+- **Store accounts to create:** Apple Developer Program (App Store Connect, TestFlight, StoreKit) and Google Play Console (Play Billing) before Steps 9–10.
+- **AI Studio web scaffolding:** removed on 2026-11-24 (`package.json`, `vite.config.ts`, `tsconfig.json`, `index.html`, `metadata.json`, `src/`). Full-history gitleaks scan found no leaks; the only committed `.env.example` held template placeholders.
+- **Step 5 follow-ups (owner to decide):** each sender card is tall on phones (~430px, five actions); the 1–2 keep limit is a recommendation, not enforced; the first full scan covers the last 30 days (`ImapReaderService.defaultSinceDays`), and incremental syncs extend history from there.
+- **On-device AI hook:** `OnDeviceAiAdapter` exists but is disabled by default with no implementation. Any future implementation must run fully on-device (Rule 3).
+- **Step numbering:** an earlier revision of this table (from `251d423`) used a different Steps 6–11 order (still-receiving as Step 6, unsubscribe as Step 8, no privacy-docs step). The table above follows the owner's plan; the Decisions Log below still uses some of the older step references.
+- **Dependabot:** PR #5 (setup-java 4 → 6) is open; checkout, upload-artifact, gitleaks-action and flutter_lints bumps exist as branches.
 
 ## Continuous Integration (GitHub Actions)
 
 CI runs automatically on every `push` (all branches), every `pull_request`, and manual `workflow_dispatch` via `.github/workflows/ci.yml`. Concurrency cancels superseded runs per git ref.
 
 ### How to Read CI Results
-- **`verify` (`ubuntu-latest`, 20m timeout):**
-  - Runs `dart format` (excluding generated `lib/l10n/app_localizations*.dart`), `flutter analyze`, `flutter test --coverage`, and `flutter build apk --debug`.
-  - If `format` fails, run the format command locally without `--output=none --set-exit-if-changed` to fix spacing.
-  - Downloads `coverage-lcov` (`coverage/lcov.info`) from the workflow run's **Artifacts** panel to inspect test coverage.
+- **`format`, `analyze`, `test`, `android-apk` (`ubuntu-latest`):** independent jobs, so one failure never hides another.
+  - `format`: `dart format` check, excluding generated `lib/l10n/app_localizations*.dart`. If it fails, run the format command locally without `--output=none --set-exit-if-changed`.
+  - `analyze`: `flutter analyze` (infos are fatal).
+  - `test`: `flutter test --coverage`; download `coverage-lcov` from the run's **Artifacts** panel. Every test has a 30 s timeout (`test/flutter_test_config.dart`, `dart_test.yaml`), so a hang fails fast.
+  - `android-apk`: `flutter build apk --debug`; uploads `inboxreset-debug-apk` (14-day retention).
+- **Toolchain:** Flutter 3.50.1 stable (Dart 3.14.0), pinned in `pubspec.yaml`; CI reads it from there.
 - **`privacy-guard` (`ubuntu-latest`):**
   - Enforces non-negotiable privacy rules before code merges. Failures print `::error::BROKEN PRIVACY RULE (...)` naming the exact rule violated:
     1. Forbidden analytics, ads, crash-reporting, or AI SDKs in `pubspec.yaml` / `pubspec.lock`.
@@ -82,7 +90,7 @@ CI runs automatically on every `push` (all branches), every `pull_request`, and 
    - Android backup check: `grep -E 'android:allowBackup="false"' android/app/src/main/AndroidManifest.xml`
    - Android cleartext check: `grep -rnE 'android:usesCleartextTraffic\s*=\s*"true"' android/`
 7. **Secrets scan (if `gitleaks` is installed locally):**
-   `gitleaks detect --source . --verbose`
+   `gitleaks git --log-opts="--all" --redact .` (full history; last run 2026-11-24: 47 commits, no leaks)
 8. **iOS no-codesign build (macOS with Xcode):**
    `flutter build ios --no-codesign`
 

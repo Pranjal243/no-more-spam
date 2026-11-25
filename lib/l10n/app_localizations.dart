@@ -727,7 +727,7 @@ abstract class AppLocalizations {
   /// Helper text when 1-2 favourites are kept in the active category.
   ///
   /// In en, this message translates to:
-  /// **'Keeping {keptCount} favourite. Ready to select the remaining {restCount} to unsubscribe.'**
+  /// **'Keeping {keptCount, plural, =1{1 favourite} other{{keptCount} favourites}}. Ready to select the remaining {restCount} to unsubscribe.'**
   String reviewKeepPromptBodySome(int keptCount, int restCount);
 
   /// Helper text when more than 2 favourites are kept.
@@ -735,6 +735,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Keeping {keptCount} favourites (recommended: 1–2). You can still select the rest.'**
   String reviewKeepPromptBodyMany(int keptCount);
+
+  /// One-line hint on the All tab; the keep-favourites card appears per category.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a category tab to keep 1–2 favourites and select the rest to unsubscribe.'**
+  String get reviewKeepPromptPickCategory;
 
   /// Button label bulk-selecting remaining non-kept senders to unsubscribe.
   ///
@@ -835,7 +841,7 @@ abstract class AppLocalizations {
   /// Message confirming only selection state is stored in Step 5.
   ///
   /// In en, this message translates to:
-  /// **'Selection saved ({count} selected). Unsubscribe execution runs in Step 8.'**
+  /// **'{count, plural, =1{1 sender selected} other{{count} senders selected}}. Unsubscribing from inside the app is coming soon.'**
   String reviewNoExecutionNotice(int count);
 
   /// Empty state heading when active category/search returns 0 senders.
@@ -889,13 +895,13 @@ abstract class AppLocalizations {
   /// Placeholder message when tapping Delete my account before Step 7.
   ///
   /// In en, this message translates to:
-  /// **'Account-deletion guides arrive soon. Full step-by-step guides come in Step 7.'**
+  /// **'Step-by-step account-deletion guides are coming soon.'**
   String get reviewDeleteAccountPlaceholder;
 
   /// Placeholder message when tapping Still receiving before Step 6.
   ///
   /// In en, this message translates to:
-  /// **'Still receiving tracking arrives in Step 6.'**
+  /// **'Alerts for senders who keep emailing after you unsubscribe are coming soon.'**
   String get reviewStillReceivingPlaceholder;
 
   /// Button cancelling an in-progress inbox header scan.
@@ -933,6 +939,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'We scanned your recent inbox headers and didn\'t find any recurring senders or mailing lists yet.'**
   String get reviewEmptyNoResultsBody;
+
+  /// Title when a scan starts but no app password is stored on the device.
+  ///
+  /// In en, this message translates to:
+  /// **'No mailbox connected'**
+  String get reviewErrorNoCredentialsTitle;
+
+  /// Title for an unexpected error while scanning headers on the device.
+  ///
+  /// In en, this message translates to:
+  /// **'The scan didn\'t finish'**
+  String get reviewErrorScanFailedTitle;
+
+  /// Body for an unexpected error while scanning headers on the device.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong while scanning on your device. Please try again.'**
+  String get reviewErrorScanFailedBody;
+
+  /// Title when previously saved scan results cannot be read.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open saved results'**
+  String get reviewErrorLoadFailedTitle;
+
+  /// Body when previously saved scan results cannot be read.
+  ///
+  /// In en, this message translates to:
+  /// **'Your saved scan results couldn\'t be read. Scanning again rebuilds them.'**
+  String get reviewErrorLoadFailedBody;
 
   /// Friendly title when scan fails due to network or timeout error.
   ///

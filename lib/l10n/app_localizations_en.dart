@@ -369,13 +369,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String reviewKeepPromptBodySome(int keptCount, int restCount) {
-    return 'Keeping $keptCount favourite. Ready to select the remaining $restCount to unsubscribe.';
+    String _temp0 = intl.Intl.pluralLogic(
+      keptCount,
+      locale: localeName,
+      other: '$keptCount favourites',
+      one: '1 favourite',
+    );
+    return 'Keeping $_temp0. Ready to select the remaining $restCount to unsubscribe.';
   }
 
   @override
   String reviewKeepPromptBodyMany(int keptCount) {
     return 'Keeping $keptCount favourites (recommended: 1–2). You can still select the rest.';
   }
+
+  @override
+  String get reviewKeepPromptPickCategory =>
+      'Open a category tab to keep 1–2 favourites and select the rest to unsubscribe.';
 
   @override
   String reviewBulkSelectRestLabel(int count) {
@@ -443,7 +453,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String reviewNoExecutionNotice(int count) {
-    return 'Selection saved ($count selected). Unsubscribe execution runs in Step 8.';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count senders selected',
+      one: '1 sender selected',
+    );
+    return '$_temp0. Unsubscribing from inside the app is coming soon.';
   }
 
   @override
@@ -474,11 +490,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reviewDeleteAccountPlaceholder =>
-      'Account-deletion guides arrive soon. Full step-by-step guides come in Step 7.';
+      'Step-by-step account-deletion guides are coming soon.';
 
   @override
   String get reviewStillReceivingPlaceholder =>
-      'Still receiving tracking arrives in Step 6.';
+      'Alerts for senders who keep emailing after you unsubscribe are coming soon.';
 
   @override
   String get reviewScanCancelButton => 'Cancel';
@@ -503,6 +519,23 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get reviewEmptyNoResultsBody =>
       'We scanned your recent inbox headers and didn\'t find any recurring senders or mailing lists yet.';
+
+  @override
+  String get reviewErrorNoCredentialsTitle => 'No mailbox connected';
+
+  @override
+  String get reviewErrorScanFailedTitle => 'The scan didn\'t finish';
+
+  @override
+  String get reviewErrorScanFailedBody =>
+      'Something went wrong while scanning on your device. Please try again.';
+
+  @override
+  String get reviewErrorLoadFailedTitle => 'Couldn\'t open saved results';
+
+  @override
+  String get reviewErrorLoadFailedBody =>
+      'Your saved scan results couldn\'t be read. Scanning again rebuilds them.';
 
   @override
   String get reviewErrorOfflineTitle => 'You appear to be offline';

@@ -757,9 +757,12 @@ void main() {
     testWidgets(
         'AppShell launches scan on Continue to Review and resets on wipe',
         (tester) async {
+      final store = InMemoryLocalDataStore();
       final session = OnboardingSessionController(
         credentialStore: _FakeCredentialStore(),
         progressStore: InMemoryWizardProgressStore(),
+        aggregateStore: store,
+        syncStateRepository: store,
       );
       addTearDown(session.dispose);
 
@@ -770,6 +773,7 @@ void main() {
           linkOpener: _NoOpLinkOpener(),
           connectionTester: _FakeConnectionTester(),
           sessionController: session,
+          aggregateStore: store,
           analysisEngine: const InboxAnalysisEngine(useIsolate: false),
           scanMailbox: () async => _sampleHeaders(),
         ),
@@ -834,6 +838,7 @@ void main() {
         find.byKey(const Key('scan_summary_review_button')),
         findsOneWidget,
       );
+      expect(await store.loadAll(), isNotEmpty);
 
       await tester.tap(find.text('Finish'));
       await tester.pumpAndSettle();
@@ -841,6 +846,7 @@ void main() {
       await tester.ensureVisible(wipeBtn);
       await tester.tap(wipeBtn);
       await tester.pumpAndSettle();
+      expect(await store.loadAll(), isEmpty);
 
       await tester.tap(find.text('Review'));
       await tester.pumpAndSettle();
@@ -905,7 +911,7 @@ void main() {
       }
     });
 
-    testWidgets('shows Step 6 and Step 7 placeholders on sender cards', (
+    testWidgets('shows coming-soon placeholders on sender cards', (
       tester,
     ) async {
       final controller = ReviewDashboardController(
@@ -927,7 +933,10 @@ void main() {
       await tester.tap(stillBtn);
       await tester.pumpAndSettle();
       expect(
-        find.text('Still receiving tracking arrives in Step 6.'),
+        find.text(
+          'Alerts for senders who keep emailing after you unsubscribe are '
+          'coming soon.',
+        ),
         findsOneWidget,
       );
 
@@ -938,9 +947,11 @@ void main() {
       await tester.tap(deleteBtn);
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('Account-deletion guides arrive soon'),
+        find.text('Step-by-step account-deletion guides are coming soon.'),
         findsOneWidget,
       );
+      // Users never see internal roadmap step numbers.
+      expect(find.textContaining(RegExp(r'Step \d')), findsNothing);
     });
 
     testWidgets('enables Scan only when credentials are stored', (

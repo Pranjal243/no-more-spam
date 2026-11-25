@@ -96,12 +96,18 @@ final class InboxAnalysisEngine {
   /// Previously saved [SenderAggregate.userCategoryOverride] values are
   /// preserved unless explicitly replaced via [categoryOverrides]. Subjects and
   /// message bodies are never persisted.
+  ///
+  /// With [mergeWithExisting] (incremental sync), [headers] are only the
+  /// messages that arrived since the last checkpoint, so their aggregates are
+  /// merged into the saved ones via [mergeAggregates] instead of replacing
+  /// them. Without it (full scan), the saved aggregates are replaced.
   Future<InboxAnalysisResult> analyzeAndPersist(
     List<MessageHeader> headers, {
     required SenderAggregateStore aggregateStore,
     Map<String, SenderCategory> categoryOverrides =
         const <String, SenderCategory>{},
     DateTime? referenceNow,
+    bool mergeWithExisting = false,
   }) async {
     final existing = await aggregateStore.loadAll();
     final mergedOverrides = <String, SenderCategory>{};
@@ -130,8 +136,109 @@ final class InboxAnalysisEngine {
       categoryOverrides: mergedOverrides,
       referenceNow: referenceNow,
     );
+    if (mergeWithExisting && existing.isNotEmpty) {
+      final merged = resultFromAggregates(
+        mergeAggregates(existing, result.aggregates),
+        analyzedAt: result.analyzedAt,
+      );
+      await aggregateStore.saveAll(merged.aggregates);
+      return merged;
+    }
     await aggregateStore.saveAll(result.aggregates);
     return result;
+  }
+
+  /// Merges [fresh] aggregates (from newly synced headers only) into
+  /// [existing] saved aggregates, matching senders by `senderKey` (or address).
+  ///
+  /// For a sender present in both: message counts add up, the first/last seen
+  /// window widens, the monthly rate is recomputed over the combined window
+  /// with the same formula as a full scan, the newest unsubscribe details win,
+  /// the classification with the higher confidence is kept, and a user
+  /// category override is never lost. Senders only in one list pass through.
+  static List<SenderAggregate> mergeAggregates(
+    List<SenderAggregate> existing,
+    List<SenderAggregate> fresh,
+  ) {
+    String keyOf(SenderAggregate a) =>
+        (a.senderKey ?? a.senderAddress).trim().toLowerCase();
+
+    final merged = <String, SenderAggregate>{
+      for (final aggregate in existing) keyOf(aggregate): aggregate,
+    };
+    for (final incoming in fresh) {
+      final key = keyOf(incoming);
+      final previous = merged[key];
+      if (previous == null) {
+        merged[key] = incoming;
+        continue;
+      }
+      final count = previous.messageCount + incoming.messageCount;
+      final firstCandidates = <DateTime>[
+        previous.firstReceivedAt ?? previous.lastReceivedAt,
+        incoming.firstReceivedAt ?? incoming.lastReceivedAt,
+      ]..sort();
+      final first = firstCandidates.first.toUtc();
+      final last = (incoming.lastReceivedAt.isAfter(previous.lastReceivedAt)
+              ? incoming.lastReceivedAt
+              : previous.lastReceivedAt)
+          .toUtc();
+      final newer = incoming.lastReceivedAt.isAfter(previous.lastReceivedAt)
+          ? incoming
+          : previous;
+      final unsubSource =
+          newer.unsubscribeMethod != UnsubscribeMethod.none ? newer : previous;
+      final unsubFallback =
+          identical(unsubSource, previous) ? incoming : previous;
+      final useIncomingCategory =
+          incoming.categoryConfidence >= previous.categoryConfidence;
+
+      merged[key] = SenderAggregate(
+        senderAddress: newer.senderAddress,
+        displayName: newer.displayName ?? previous.displayName,
+        senderKey: previous.senderKey ?? incoming.senderKey,
+        senderDomain: previous.senderDomain ?? incoming.senderDomain,
+        listId: previous.listId ?? incoming.listId,
+        messageCount: count,
+        firstReceivedAt: first,
+        lastReceivedAt: last,
+        emailsPerMonth: monthlyRate(
+          messageCount: count,
+          firstSeen: first,
+          lastSeen: last,
+        ),
+        hasListUnsubscribe:
+            previous.hasListUnsubscribe || incoming.hasListUnsubscribe,
+        hasOneClickUnsubscribe: unsubSource.hasOneClickUnsubscribe,
+        unsubscribeMethod: unsubSource.unsubscribeMethod,
+        unsubscribeUrl:
+            unsubSource.unsubscribeUrl ?? unsubFallback.unsubscribeUrl,
+        unsubscribeMailto:
+            unsubSource.unsubscribeMailto ?? unsubFallback.unsubscribeMailto,
+        category: useIncomingCategory ? incoming.category : previous.category,
+        categoryConfidence: useIncomingCategory
+            ? incoming.categoryConfidence
+            : previous.categoryConfidence,
+        userCategoryOverride:
+            previous.userCategoryOverride ?? incoming.userCategoryOverride,
+      );
+    }
+    return merged.values.toList(growable: false);
+  }
+
+  /// Estimated emails per month: [messageCount] spread over the
+  /// [firstSeen]..[lastSeen] window, never shorter than 30 days, rounded to
+  /// two decimals. Shared by full scans and incremental merges.
+  static double monthlyRate({
+    required int messageCount,
+    required DateTime firstSeen,
+    required DateTime lastSeen,
+  }) {
+    final spanDays =
+        lastSeen.difference(firstSeen).inSeconds / Duration.secondsPerDay;
+    final effectiveSpanDays = math.max(30.0, spanDays);
+    final rawRate = messageCount / (effectiveSpanDays / 30.0);
+    return (rawRate * 100).round() / 100.0;
   }
 
   /// Updates or clears a local user category override in [aggregateStore].
@@ -458,11 +565,11 @@ InboxAnalysisResult _analyzeHeaders({
     final messageCount = group.headers.length;
     final firstSeen = group.firstSeen!;
     final lastSeen = group.lastSeen!;
-    final spanDays =
-        lastSeen.difference(firstSeen).inSeconds / Duration.secondsPerDay;
-    final effectiveSpanDays = math.max(30.0, spanDays);
-    final rawRate = messageCount / (effectiveSpanDays / 30.0);
-    final emailsPerMonth = (rawRate * 100).round() / 100.0;
+    final emailsPerMonth = InboxAnalysisEngine.monthlyRate(
+      messageCount: messageCount,
+      firstSeen: firstSeen,
+      lastSeen: lastSeen,
+    );
 
     final mergedUnsubscribe = mergeParsedUnsubscribe(group.unsubscribeEntries);
     final classification = analyzer.classifyWithConfidence(group.headers);
