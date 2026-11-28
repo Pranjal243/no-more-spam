@@ -25,7 +25,7 @@ Off My List is a privacy-first iOS and Android app (Flutter/Dart) that connects 
 
 ## Progress Table (Steps 1–11)
 
-Last reviewed: 2026-11-24, against `main` at `4ceedfb` (PR #6 merged). Step numbering follows the owner's handover plan.
+Last reviewed: 2026-11-28 (Step 8 branch `feat/step8-finish-privacy`). Step numbering follows the owner's handover plan.
 
 | Step | Scope | Status | Real state in the repo |
 | --- | --- | --- | --- |
@@ -36,7 +36,7 @@ Last reviewed: 2026-11-24, against `main` at `4ceedfb` (PR #6 merged). Step numb
 | 5 | Free Scan Summary & Review dashboard | Done (in review) | Scan Summary, Review dashboard (tabs, search, sort, editable category), per-sender Still receiving / Delete my account placeholders, per-category Keep 1–2 + bulk-select with sticky counts (selection in memory only), credential-gated scan with progress/Cancel and localized no-results/offline/expired/no-mailbox/load-failed states. Incremental IMAP sync from the saved checkpoint (merge into saved aggregates; full re-scan after UIDVALIDITY change or a new connection). Phone-sized header, no overflow up to 200% text, WCAG AA contrast and 48dp tap targets tested in light and dark. "Wipe local data" now really deletes saved aggregates. |
 | 6 | Unsubscribe execution & still-receiving | Done (in review) | Storage audit first: unsubscribe URLs and per-recipient sender addresses are no longer stored (method + host / domain only; existing files migrated), data is kept out of iOS backups and Android backup/device transfer, and is saved only when iOS confirms protection (else memory-only for the session). Execution: confirmation sheet, fresh headers per sender over read-only IMAP, RFC 8058 one-click (HTTPS, ≤3 redirects, no cookies or identifying headers), otherwise in-app browser link or prefilled email, per-sender status (Pending / Requested / Opened / Needs attention / Still receiving) stored locally, Still receiving view with Scan again. |
 | 7 | Account-deletion guides & guide site | Done (in review) | 25 platform guides (`assets/guides/deletion-guides.json` + JSON Schema + validator), all `verified: false`; official URLs only for the 4 pages confirmed live (Spotify, Facebook, Pinterest, Airbnb), others "Contact support" with a note. Senders match on their registrable domain via the bundled Public Suffix List (no substring matching; look-alikes never match). Delete-account panel with Not-yet-verified label, steps, warnings, official page, Report outdated; fallback with general steps, GDPR/DPDP erasure request template and Suggest a guide (domain only). Same zero-identity remote refresh as Step 3, schema-validated. Static site generator (verified guides only), Pages workflow (manual), weekly lychee link check. |
-| 8 | Privacy docs | Not started | Privacy rules live in this file and the README only; no privacy policy or data-flow docs. |
+| 8 | Finish, clean-up, privacy page & store disclosures | Done (in review) | Finish screen summary from stored aggregates (unsubscribed/requested, still receiving, deletion guides opened), privacy message with the app name from `AppConfig`, confirmed wipe. Settings (gear in the app bar): live "What is stored on this device" panel, Disconnect mailbox (credentials only), Wipe all local data, Privacy page, About + licenses. `docs/privacy-policy.md` and `docs/store-disclosures.md` (drafts) written from a code audit. Audit fixes: Keychain cleared on first run after a (re)install, unused body-fetch code removed, wizard progress memory-only when protection is unavailable, provider guides must use TLS, INTERNET permission added for Android release builds. |
 | 9 | In-app purchases | Not started | Pricing shape recorded in D-003; no billing code. |
 | 10 | Hardening | Not started | Release signing, store-readiness and a full accessibility pass pending. |
 | 11 | Launch assets | Not started | Landing page, store listings, screenshots, demo script (D-007). |
@@ -51,6 +51,7 @@ Last reviewed: 2026-11-24, against `main` at `4ceedfb` (PR #6 merged). Step numb
 - **Step 6 follow-ups (owner to decide):** Still receiving flags any mail dated after the request (no grace period; senders may legally take days to process a request); the free-tier cap hook (`UnsubscribeQuota`) is unlimited until Step 9; the one-click client allows plain HTTP to loopback only behind a `@visibleForTesting` switch used by its tests.
 - **Deletion guides to verify:** all 25 entries in `tool/verification_checklist.md` (21 have no confirmed official URL yet). GitHub Pages must be enabled (source: GitHub Actions) before running the guide-site workflow.
 - **Step numbering:** an earlier revision of this table (from `251d423`) used a different Steps 6–11 order (still-receiving as Step 6, unsubscribe as Step 8, no privacy-docs step). The table above follows the owner's plan; the Decisions Log below still uses some of the older step references.
+- **Step 8 follow-ups (owner to decide):** privacy policy needs a public URL before store submission (for example on the guide site); every **NEEDS HUMAN REVIEW** item in `docs/store-disclosures.md`; whether the app's Privacy page should link to the hosted policy once it exists. The Finish message mentions Pro, but no purchase code exists yet (Step 9).
 - **Dependabot:** PR #5 (setup-java 4 → 6) is open; checkout, upload-artifact, gitleaks-action and flutter_lints bumps exist as branches.
 
 ## Local Data & Storage Privacy
@@ -61,7 +62,9 @@ What the app stores on the device (since Step 6):
 | --- | --- |
 | `inbox_reset_state.json`, `syncStates` | provider id, account id (empty), folder, UIDVALIDITY, last synced UID, last synced time |
 | `inbox_reset_state.json`, `senderAggregates` | sender address (domain only when the local part is per-recipient, except at consumer mail domains), display name, grouping key, domain, List-Id, message count, first/last seen, emails per month, has-unsubscribe flags, unsubscribe method, unsubscribe **host** only, category, confidence, user category, unsubscribe record (status, request time, method, reason code, HTTP status) |
-| `inbox_reset_wizard_progress.json` | provider guide id, step number |
+| `inbox_reset_state.json`, `senderAggregates` (Step 8) | `deletionGuideOpenedAt`: time the Delete-account panel was opened for the sender (Finish summary) |
+| `inbox_reset_wizard_progress.json` | provider guide id, step number (memory-only when device protection is unavailable, since Step 8) |
+| `.offlist_installed` | empty install marker; its absence means a fresh install, so leftover Keychain credentials are cleared (Step 8) |
 | Keychain (`first_unlock_this_device`) / Android Keystore | email, app password, host, port |
 
 Never stored: subjects, bodies, full unsubscribe URLs or mailto addresses (fetched fresh per unsubscribe and kept in memory only for that action), per-recipient sender addresses.
@@ -78,7 +81,7 @@ Never stored: subjects, bodies, full unsubscribe URLs or mailto addresses (fetch
 
 ### Test data hygiene
 - Fixtures, tests and screenshots use the fake mailbox only (`*.example` domains). Never commit real mailbox data.
-- To wipe local test data on the simulator: in the app, Finish > "Wipe local credentials & data"; or remove the app with `xcrun simctl uninstall booted com.offlist.app` (deletes its container, including any data file). A full reset is `xcrun simctl erase <device-id>` (all apps and data on that simulator).
+- To wipe local test data on the simulator: in the app, Settings > "Wipe all local data" (or Finish > "Wipe local credentials & data"); or remove the app with `xcrun simctl uninstall booted com.offlist.app` (deletes its container, including any data file). A full reset is `xcrun simctl erase <device-id>` (all apps and data on that simulator).
 
 ## Account-Deletion Guides (Step 7)
 
@@ -89,6 +92,15 @@ Never stored: subjects, bodies, full unsubscribe URLs or mailto addresses (fetch
 - **App:** the Delete my account buttons open the Delete-account panel. Report outdated / Suggest a guide open prefilled GitHub issues carrying only the guide slug or the registrable domain.
 - **Verifying an entry:** follow `tool/verification_checklist.md`, edit the JSON (`"verified": true`, `"lastVerified"`), then `dart run tool/build_verification_checklist.dart` (a test fails if the checklist is stale).
 - **Guide site:** `dart run tool/build_guide_site.dart --out site --base-url https://<owner>.github.io/no-more-spam/` writes pages for verified guides only, plus index, sitemap.xml and robots.txt (no scripts, cookies or trackers). `.github/workflows/guide-site.yml` deploys it to GitHub Pages and runs only when started by hand (enable Pages with source "GitHub Actions" first). `.github/workflows/guide-link-check.yml` checks the guide links weekly with lychee (403/429 accepted because help centres block bots).
+
+## Finish, Settings & Privacy (Step 8)
+
+- **One source for the app name:** `AppConfig.appName` (`lib/core/app_config.dart`). Localised strings take it as an `{appName}` placeholder; a test fails if any ARB value hard-codes it. `AppConfig.versionName`/`buildNumber` must match `pubspec.yaml` (tested).
+- **Wipe all local data** (`OnboardingSessionController.wipeAll`): Keychain/Keystore credentials, the sender data file (sync checkpoints + aggregates) and wizard progress. Every step runs even if one fails. Guides are bundled and kept in memory only and the app has no preferences file, so nothing else is on disk. `test/data/wipe_completeness_test.dart` checks the real stores in a temp directory: only the empty install marker remains.
+- **Disconnect mailbox** (`disconnect`): credentials only; scan results stay.
+- **What is stored on this device:** `StoredDataInspector` reads the live stores (credentials present, sender count, last scan from the sync checkpoint, memory-only vs saved). Unreadable stores show "Couldn't read", never zero.
+- **Privacy page:** in-app (`privacy*` strings) and `docs/privacy-policy.md`. Keep them, `docs/store-disclosures.md` and this file in step whenever a network call, SDK, purchase code or stored field changes.
+- **Headers only:** `test/providers/headers_only_test.dart` fails if app code fetches message bodies.
 
 ## Continuous Integration (GitHub Actions)
 
