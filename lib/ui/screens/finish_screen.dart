@@ -2,22 +2,35 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app_config.dart';
+import '../../data/local_sync_state_store.dart';
 import '../../l10n/app_localizations.dart';
 import '../../onboarding/guide_repository.dart';
 import '../../onboarding/link_opener.dart';
 import '../../onboarding/onboarding_session.dart';
 import '../../onboarding/provider_guides.dart';
+import '../../privacy/finish_summary.dart';
+import '../privacy/data_actions.dart';
 import 'finish_cleanup_tile.dart';
 
-/// Finish & Clean-up screen hosting per-provider revocation and wipe actions.
+/// Finish & Clean-up screen: a local summary, per-provider steps to remove
+/// the app password, the privacy message and the wipe action.
 class FinishScreen extends StatefulWidget {
   /// Creates a [FinishScreen].
   const FinishScreen({
     this.guideRepository,
     this.linkOpener,
     this.sessionController,
+    this.aggregateStore,
+    this.refreshGeneration = 0,
     super.key,
   });
+
+  /// Stored sender aggregates, the only source of the summary.
+  final SenderAggregateStore? aggregateStore;
+
+  /// Bumped by the shell when the tab is shown, to recompute the summary.
+  final int refreshGeneration;
 
   /// Optional guide repository override.
   final GuideRepository? guideRepository;
@@ -43,12 +56,30 @@ class _FinishScreenState extends State<FinishScreen> {
   ProviderGuideCatalog? _catalog;
   ProviderGuide? _selectedGuide;
   bool _wiping = false;
+  FinishSummary? _summary;
 
   @override
   void initState() {
     super.initState();
     widget.sessionController?.addListener(_onSessionChanged);
     unawaited(_loadGuides());
+    unawaited(_loadSummary());
+  }
+
+  Future<void> _loadSummary() async {
+    final store = widget.aggregateStore;
+    if (store == null) {
+      return;
+    }
+    FinishSummary summary;
+    try {
+      summary = FinishSummary.fromAggregates(await store.loadAll());
+    } on Object {
+      summary = FinishSummary.fromAggregates(const <SenderAggregate>[]);
+    }
+    if (mounted) {
+      setState(() => _summary = summary);
+    }
   }
 
   @override
@@ -57,6 +88,10 @@ class _FinishScreenState extends State<FinishScreen> {
     if (oldWidget.sessionController != widget.sessionController) {
       oldWidget.sessionController?.removeListener(_onSessionChanged);
       widget.sessionController?.addListener(_onSessionChanged);
+    }
+    if (oldWidget.refreshGeneration != widget.refreshGeneration ||
+        oldWidget.aggregateStore != widget.aggregateStore) {
+      unawaited(_loadSummary());
     }
   }
 
@@ -67,6 +102,7 @@ class _FinishScreenState extends State<FinishScreen> {
   }
 
   void _onSessionChanged() {
+    unawaited(_loadSummary());
     final connected = widget.sessionController?.connectedGuide;
     if (connected != null && mounted) {
       setState(() {
@@ -92,20 +128,21 @@ class _FinishScreenState extends State<FinishScreen> {
   }
 
   Future<void> _wipeLocalData() async {
-    final l10n = AppLocalizations.of(context);
+    final session = widget.sessionController;
+    if (session == null) {
+      return;
+    }
     setState(() {
       _wiping = true;
     });
-    await widget.sessionController?.wipeAll();
+    await confirmAndWipeAllLocalData(context, session);
     if (!mounted) {
       return;
     }
     setState(() {
       _wiping = false;
     });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(l10n.finishWipeSuccessMessage)),
-    );
+    await _loadSummary();
   }
 
   @override
@@ -146,6 +183,10 @@ class _FinishScreenState extends State<FinishScreen> {
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 20),
+              if (_summary case final summary?) ...<Widget>[
+                _SummaryCard(summary: summary),
+                const SizedBox(height: 16),
+              ],
               if (activeGuide != null)
                 FinishCleanupTile(
                   guide: activeGuide,
@@ -157,6 +198,36 @@ class _FinishScreenState extends State<FinishScreen> {
                     });
                   },
                 ),
+              const SizedBox(height: 16),
+              Card(
+                key: const Key('finish_privacy_message'),
+                elevation: 0,
+                color: colors.secondaryContainer,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Icon(
+                        Icons.shield_outlined,
+                        color: colors.onSecondaryContainer,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          l10n.finishPrivacyMessage(AppConfig.appName),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colors.onSecondaryContainer,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
               const SizedBox(height: 16),
               if (widget.sessionController != null)
                 OutlinedButton.icon(
@@ -170,6 +241,88 @@ class _FinishScreenState extends State<FinishScreen> {
                 ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SummaryCard extends StatelessWidget {
+  const _SummaryCard({required this.summary});
+
+  final FinishSummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final rows = <(Key, String, int)>[
+      (
+        const Key('finish_summary_unsubscribed'),
+        l10n.finishSummaryUnsubscribed,
+        summary.unsubscribed,
+      ),
+      (
+        const Key('finish_summary_still_receiving'),
+        l10n.finishSummaryStillReceiving,
+        summary.stillReceiving,
+      ),
+      (
+        const Key('finish_summary_guides_opened'),
+        l10n.finishSummaryGuidesOpened,
+        summary.guidesOpened,
+      ),
+    ];
+    return Card(
+      key: const Key('finish_summary'),
+      elevation: 0,
+      color: colors.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text(
+              l10n.finishSummaryTitle,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 8),
+            for (final (key, label, count) in rows)
+              MergeSemantics(
+                key: key,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(label, style: theme.textTheme.bodyLarge),
+                      ),
+                      Text(
+                        '$count',
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: colors.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            const SizedBox(height: 4),
+            Text(
+              l10n.finishSummaryNote,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ],
         ),
       ),
     );

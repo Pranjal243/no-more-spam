@@ -94,12 +94,6 @@ abstract class AppLocalizations {
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[Locale('en')];
 
-  /// Application title.
-  ///
-  /// In en, this message translates to:
-  /// **'Off My List'**
-  String get appTitle;
-
   /// Bottom navigation label for the Connect tab.
   ///
   /// In en, this message translates to:
@@ -193,14 +187,14 @@ abstract class AppLocalizations {
   /// First paragraph inside the Why do I need this bottom sheet.
   ///
   /// In en, this message translates to:
-  /// **'An app password is a separate, revocable passcode just for Off My List. You never share your main email password.'**
-  String get connectPrivacySheetBody1;
+  /// **'An app password is a separate, revocable passcode just for {appName}. You never share your main email password.'**
+  String connectPrivacySheetBody1(String appName);
 
   /// Second paragraph inside the Why do I need this bottom sheet.
   ///
   /// In en, this message translates to:
-  /// **'Off My List connects straight from your phone using read-only IMAP (EXAMINE and BODY.PEEK). It never marks mail as read, deletes messages, or sends mail.'**
-  String get connectPrivacySheetBody2;
+  /// **'{appName} connects straight from your phone using read-only IMAP (EXAMINE and BODY.PEEK). It never marks mail as read, deletes messages, or sends mail.'**
+  String connectPrivacySheetBody2(String appName);
 
   /// Third paragraph inside the Why do I need this bottom sheet.
   ///
@@ -943,8 +937,8 @@ abstract class AppLocalizations {
   /// Reassurance on the confirmation sheet.
   ///
   /// In en, this message translates to:
-  /// **'Nothing is deleted from your mailbox. Off My List asks each sender to stop, using the unsubscribe option in your latest email from them.'**
-  String get unsubConfirmNothingDeleted;
+  /// **'Nothing is deleted from your mailbox. {appName} asks each sender to stop, using the unsubscribe option in your latest email from them.'**
+  String unsubConfirmNothingDeleted(String appName);
 
   /// Explains that links and emails need a tap.
   ///
@@ -1375,8 +1369,8 @@ abstract class AppLocalizations {
   /// Template explanation.
   ///
   /// In en, this message translates to:
-  /// **'Copy it, fill in the parts in [brackets] and send it from your own email to the company\'s privacy or support address. Off My List doesn\'t send it and doesn\'t add any of your details.'**
-  String get deletePanelTemplateHint;
+  /// **'Copy it, fill in the parts in [brackets] and send it from your own email to the company\'s privacy or support address. {appName} doesn\'t send it and doesn\'t add any of your details.'**
+  String deletePanelTemplateHint(String appName);
 
   /// Copies the template.
   ///
@@ -1431,6 +1425,342 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hello {company} team,\n\nI am asking you to close my account and erase all personal data you hold about me, under Article 17 of the EU General Data Protection Regulation (GDPR) and, where it applies, Section 12 of India\'s Digital Personal Data Protection Act, 2023.\n\nThe email address registered with my account is: [your email address]\n\nPlease confirm in writing once my account and personal data have been deleted. If you need anything to verify my identity, please tell me what you need. Under the GDPR, please respond within one month.\n\nThank you,\n[your name]'**
   String erasureTemplateBody(String company);
+
+  /// Finish summary heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Your clean-up so far'**
+  String get finishSummaryTitle;
+
+  /// Finish summary: senders unsubscribed or with a request sent.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsubscribed or requested'**
+  String get finishSummaryUnsubscribed;
+
+  /// Finish summary: senders still sending after a request.
+  ///
+  /// In en, this message translates to:
+  /// **'Still receiving'**
+  String get finishSummaryStillReceiving;
+
+  /// Finish summary: senders whose Delete-account guide was opened.
+  ///
+  /// In en, this message translates to:
+  /// **'Deletion guides opened'**
+  String get finishSummaryGuidesOpened;
+
+  /// Explains where the Finish summary comes from.
+  ///
+  /// In en, this message translates to:
+  /// **'Counted on this device from saved sender data. No subjects or message content.'**
+  String get finishSummaryNote;
+
+  /// Finish screen privacy message.
+  ///
+  /// In en, this message translates to:
+  /// **'{appName} keeps nothing about you on a server. When you are done, remove the app password at your email provider and, if you bought Pro, cancel the subscription in Google Play or the App Store. Uninstalling the app removes everything it stored on this device.'**
+  String finishPrivacyMessage(String appName);
+
+  /// Wipe confirmation title.
+  ///
+  /// In en, this message translates to:
+  /// **'Wipe all local data?'**
+  String get wipeConfirmTitle;
+
+  /// Wipe confirmation body.
+  ///
+  /// In en, this message translates to:
+  /// **'This removes your saved email address and app password, scan results, sender list and setup progress from this device. It can\'t be undone. Your mailbox is not changed.'**
+  String get wipeConfirmBody;
+
+  /// Wipe confirmation button.
+  ///
+  /// In en, this message translates to:
+  /// **'Wipe everything'**
+  String get wipeConfirmAction;
+
+  /// Shown when a wipe step failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Some data could not be removed. Please try again.'**
+  String get wipeFailedMessage;
+
+  /// Generic cancel button in dialogs.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get dialogCancel;
+
+  /// Settings screen title and app bar tooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settingsTitle;
+
+  /// Settings: disconnect action.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect mailbox'**
+  String get settingsDisconnectTitle;
+
+  /// Settings: disconnect explanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Removes the saved email address and app password only. Scan results stay.'**
+  String get settingsDisconnectSubtitle;
+
+  /// Settings: disconnect disabled subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No mailbox connected'**
+  String get settingsNoMailbox;
+
+  /// Disconnect confirmation title.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect mailbox?'**
+  String get disconnectConfirmTitle;
+
+  /// Disconnect confirmation body.
+  ///
+  /// In en, this message translates to:
+  /// **'The saved email address and app password will be removed from this device. Scan results stay until you wipe them. To fully revoke access, also remove the app password at your email provider.'**
+  String get disconnectConfirmBody;
+
+  /// Disconnect confirmation button.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect'**
+  String get disconnectConfirmAction;
+
+  /// Shown after disconnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Mailbox disconnected. The email address and app password were removed from this device.'**
+  String get disconnectDoneMessage;
+
+  /// Settings: wipe action.
+  ///
+  /// In en, this message translates to:
+  /// **'Wipe all local data'**
+  String get settingsWipeTitle;
+
+  /// Settings: wipe explanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Removes everything this app stored on this device.'**
+  String get settingsWipeSubtitle;
+
+  /// Settings: privacy page entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy'**
+  String get settingsPrivacyTitle;
+
+  /// Settings: privacy page subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What the app reads, keeps and connects to'**
+  String get settingsPrivacySubtitle;
+
+  /// Settings: about entry.
+  ///
+  /// In en, this message translates to:
+  /// **'About {appName}'**
+  String settingsAboutTitle(String appName);
+
+  /// Settings: app version.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version} ({build})'**
+  String settingsVersion(String version, String build);
+
+  /// Settings: licenses entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Open-source licenses'**
+  String get settingsLicensesTitle;
+
+  /// Stored-data panel title.
+  ///
+  /// In en, this message translates to:
+  /// **'What is stored on this device'**
+  String get storedDataTitle;
+
+  /// Stored-data panel: credentials row.
+  ///
+  /// In en, this message translates to:
+  /// **'Email address and app password'**
+  String get storedDataCredentials;
+
+  /// Stored-data panel: credentials present.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved in secure storage'**
+  String get storedDataCredentialsYes;
+
+  /// Stored-data panel: no credentials.
+  ///
+  /// In en, this message translates to:
+  /// **'Not saved'**
+  String get storedDataCredentialsNo;
+
+  /// Stored-data panel: sender count row.
+  ///
+  /// In en, this message translates to:
+  /// **'Senders stored'**
+  String get storedDataSenders;
+
+  /// Stored-data panel: last scan row.
+  ///
+  /// In en, this message translates to:
+  /// **'Last scan'**
+  String get storedDataLastScan;
+
+  /// Stored-data panel: no scan yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Never'**
+  String get storedDataNever;
+
+  /// Stored-data panel: protection row.
+  ///
+  /// In en, this message translates to:
+  /// **'Protection'**
+  String get storedDataProtection;
+
+  /// Stored-data panel: protected storage.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved on this device, excluded from backups'**
+  String get storedDataProtected;
+
+  /// Stored-data panel: memory-only mode.
+  ///
+  /// In en, this message translates to:
+  /// **'This session only. Device protection is unavailable, so nothing is saved to disk.'**
+  String get storedDataMemoryOnly;
+
+  /// Stored-data panel: a store could not be read.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read'**
+  String get storedDataUnknown;
+
+  /// Stored-data panel footnote.
+  ///
+  /// In en, this message translates to:
+  /// **'Read live from the app\'s storage each time you open this.'**
+  String get storedDataFootnote;
+
+  /// Privacy page title.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy'**
+  String get privacyTitle;
+
+  /// Privacy page intro.
+  ///
+  /// In en, this message translates to:
+  /// **'{appName} cleans up your inbox on your phone. It has no server, so nothing about you is collected, sold or shared.'**
+  String privacyIntro(String appName);
+
+  /// Privacy page: no accounts line.
+  ///
+  /// In en, this message translates to:
+  /// **'There are no user accounts, so there is no account to delete. To remove everything, use Wipe all local data or uninstall the app.'**
+  String get privacyNoAccounts;
+
+  /// Privacy section title.
+  ///
+  /// In en, this message translates to:
+  /// **'What the app reads'**
+  String get privacyReadsTitle;
+
+  /// Privacy section body.
+  ///
+  /// In en, this message translates to:
+  /// **'It signs in to your email provider with an app password you create and opens your inbox read-only: it never marks mail as read, moves or deletes anything. From each message it reads only these headers: From, Subject, Date, List-Unsubscribe, List-Unsubscribe-Post, List-Id and Precedence. The first scan covers the last 30 days; later scans read only newer mail. It never reads message bodies or attachments.'**
+  String get privacyReadsBody;
+
+  /// Privacy section title.
+  ///
+  /// In en, this message translates to:
+  /// **'Used in memory only'**
+  String get privacyMemoryTitle;
+
+  /// Privacy section body.
+  ///
+  /// In en, this message translates to:
+  /// **'Subject lines are used only to sort senders into categories while the app is open. They are never saved or shown. Full unsubscribe links and addresses are read fresh when you unsubscribe and dropped right after.'**
+  String get privacyMemoryBody;
+
+  /// Privacy section title.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved on this device'**
+  String get privacyStoredTitle;
+
+  /// Privacy section body.
+  ///
+  /// In en, this message translates to:
+  /// **'• Your email address, app password and server settings, in the system\'s secure storage (iOS Keychain or Android Keystore), for this device only.\n• A sender list: each sender\'s address (addresses with tracking codes are cut down to the domain), name, domain and mailing-list ID; how many emails and when; the unsubscribe method and its website domain (not the link); the category; your unsubscribe status; and when you opened a deletion guide.\n• Where the last scan stopped, so the next scan reads only new mail.\n• Which setup guide step you were on.\nIt stays until you wipe it, disconnect (removes the credentials) or uninstall the app. Nothing is kept on a server.'**
+  String get privacyStoredBody;
+
+  /// Privacy section title.
+  ///
+  /// In en, this message translates to:
+  /// **'Backups'**
+  String get privacyBackupsTitle;
+
+  /// Privacy section body.
+  ///
+  /// In en, this message translates to:
+  /// **'On Android, app backups and device-to-device transfer are turned off. On iOS, the app\'s data folder is excluded from iCloud and computer backups, and the Keychain entry stays on this device. If iOS can\'t confirm the data folder is protected (for example, the device has no passcode), the app saves no scan results and keeps them in memory for this session only.'**
+  String get privacyBackupsBody;
+
+  /// Privacy section title.
+  ///
+  /// In en, this message translates to:
+  /// **'Where the app connects'**
+  String get privacyNetworkTitle;
+
+  /// Privacy section body.
+  ///
+  /// In en, this message translates to:
+  /// **'• Your email provider\'s IMAP server, over TLS, to read headers.\n• When you unsubscribe: the sender\'s one-click unsubscribe address (sent without cookies or app identifiers), the sender\'s unsubscribe page in the in-app browser, or a prefilled email in your mail app.\n• When you tap a link: your provider\'s help pages, a service\'s official account-deletion page, or GitHub to report or suggest a guide (only the guide name or website domain is filled in).\nGuides are built into the app and are not downloaded. Websites you open see your IP address, as any website does. The app makes no other connections.'**
+  String get privacyNetworkBody;
+
+  /// Privacy section title.
+  ///
+  /// In en, this message translates to:
+  /// **'What the app never does'**
+  String get privacyNeverTitle;
+
+  /// Privacy section body.
+  ///
+  /// In en, this message translates to:
+  /// **'No analytics, ads, tracking or crash reporting. No AI services: senders are sorted on your phone with simple rules. No user accounts. Nothing is sent to the developer.'**
+  String get privacyNeverBody;
+
+  /// Privacy section title.
+  ///
+  /// In en, this message translates to:
+  /// **'Payments'**
+  String get privacyPaymentsTitle;
+
+  /// Privacy section body.
+  ///
+  /// In en, this message translates to:
+  /// **'If you buy Pro, Google Play or the App Store handles the payment. The app never sees your card details.'**
+  String get privacyPaymentsBody;
+
+  /// Privacy page contact line.
+  ///
+  /// In en, this message translates to:
+  /// **'Questions? Open an issue on the project\'s GitHub page.'**
+  String get privacyContact;
 }
 
 class _AppLocalizationsDelegate

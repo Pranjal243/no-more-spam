@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'analysis/analysis_models.dart';
 import 'analysis/inbox_analysis_engine.dart';
+import 'core/app_config.dart';
 import 'core/models/message_header.dart';
 import 'core/models/unsubscribe_record.dart';
 import 'core/theme/app_theme.dart';
@@ -119,7 +120,7 @@ class InboxResetApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
+      title: AppConfig.appName,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),

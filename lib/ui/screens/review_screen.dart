@@ -202,6 +202,9 @@ class _ReviewScreenState extends State<ReviewScreen>
       callback(sender);
       return;
     }
+    if (sender != null) {
+      unawaited(_controller.markDeletionGuideOpened(sender.senderKey));
+    }
     final domain = sender?.senderDomain;
     unawaited(
       showDeleteAccountPanel(

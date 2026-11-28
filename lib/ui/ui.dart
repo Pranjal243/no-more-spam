@@ -1,5 +1,7 @@
 export 'onboarding/guide_icon_mapper.dart';
 export 'onboarding/imap_error_mapper.dart';
+export 'privacy/data_actions.dart';
+export 'privacy/stored_data_panel.dart';
 export 'review/review_dashboard_controller.dart';
 export 'review/review_formatters.dart';
 export 'review/review_loading_skeleton.dart';
@@ -8,8 +10,10 @@ export 'screens/delete_account_panel.dart';
 export 'screens/finish_cleanup_tile.dart';
 export 'screens/finish_screen.dart';
 export 'screens/guide_wizard_screen.dart';
+export 'screens/privacy_screen.dart';
 export 'screens/provider_tiles_screen.dart';
 export 'screens/review_screen.dart';
 export 'screens/scan_summary_screen.dart';
+export 'screens/settings_screen.dart';
 export 'screens/unsubscribe_flow.dart';
 export 'shell/app_shell.dart';
