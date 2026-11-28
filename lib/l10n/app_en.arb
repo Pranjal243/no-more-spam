@@ -632,10 +632,6 @@
   "@reviewSenderStillReceivingLabel": {
     "description": "Action label on sender card opening Step 6 still receiving tracking."
   },
-  "reviewDeleteAccountPlaceholder": "Step-by-step account-deletion guides are coming soon.",
-  "@reviewDeleteAccountPlaceholder": {
-    "description": "Placeholder message when tapping Delete my account before Step 7."
-  },
   "reviewScanCancelButton": "Cancel",
   "@reviewScanCancelButton": {
     "description": "Button cancelling an in-progress inbox header scan."
@@ -938,5 +934,185 @@
   "reviewRescanButton": "Scan again",
   "@reviewRescanButton": {
     "description": "Button label to re-run inbox header scan."
+  },
+  "deletePanelTitle": "Delete your {platform} account",
+  "@deletePanelTitle": {
+    "description": "Delete-account panel title.",
+    "placeholders": {
+      "platform": {
+        "type": "String"
+      }
+    }
+  },
+  "deletePanelGenericTitle": "Delete an account",
+  "@deletePanelGenericTitle": {
+    "description": "Panel title when no sender is chosen."
+  },
+  "deletePanelLoading": "Loading deletion guides…",
+  "@deletePanelLoading": {
+    "description": "Shown while guides load."
+  },
+  "deletePanelUnverified": "Not yet verified",
+  "@deletePanelUnverified": {
+    "description": "Label on guides a person has not checked yet."
+  },
+  "deletePanelUnverifiedBody": "A person hasn't checked these steps yet. If anything differs, follow the platform's own help pages.",
+  "@deletePanelUnverifiedBody": {
+    "description": "Explains the Not yet verified label."
+  },
+  "deletePanelDifficulty": "Difficulty: {level}",
+  "@deletePanelDifficulty": {
+    "description": "Difficulty label.",
+    "placeholders": {
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteDifficultyEasy": "Easy",
+  "@deleteDifficultyEasy": {
+    "description": "Difficulty."
+  },
+  "deleteDifficultyMedium": "Medium",
+  "@deleteDifficultyMedium": {
+    "description": "Difficulty."
+  },
+  "deleteDifficultyHard": "Hard",
+  "@deleteDifficultyHard": {
+    "description": "Difficulty."
+  },
+  "deleteDifficultyContactSupport": "Contact support",
+  "@deleteDifficultyContactSupport": {
+    "description": "Difficulty: no confirmed self-service page."
+  },
+  "deletePanelWarningsTitle": "Before you delete",
+  "@deletePanelWarningsTitle": {
+    "description": "Warnings heading."
+  },
+  "deleteWarningExport": "Download a copy of your data first. Deleting an account usually can't be undone.",
+  "@deleteWarningExport": {
+    "description": "Warning."
+  },
+  "deleteWarningSubscriptions": "Cancel paid subscriptions first. Deleting the account may not stop billing.",
+  "@deleteWarningSubscriptions": {
+    "description": "Warning."
+  },
+  "deletePanelStepsTitle": "Steps",
+  "@deletePanelStepsTitle": {
+    "description": "Steps heading."
+  },
+  "deletePanelOpenOfficial": "Open official page ({host})",
+  "@deletePanelOpenOfficial": {
+    "description": "Opens the platform's own page; shows only the host.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "deletePanelLastVerified": "Last verified {date}",
+  "@deletePanelLastVerified": {
+    "description": "When a person last checked the guide.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "deletePanelDrafted": "Drafted {date}",
+  "@deletePanelDrafted": {
+    "description": "Date an unverified guide was written.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "deletePanelReportOutdated": "Report outdated guide",
+  "@deletePanelReportOutdated": {
+    "description": "Opens a prefilled GitHub issue with only the guide name."
+  },
+  "deletePanelNoGuideTitle": "No guide for {domain} yet",
+  "@deletePanelNoGuideTitle": {
+    "description": "Fallback title.",
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      }
+    }
+  },
+  "deletePanelGenericStepsTitle": "General steps",
+  "@deletePanelGenericStepsTitle": {
+    "description": "Heading for general steps."
+  },
+  "deleteGenericStep1": "Sign in to your account on the company's website or app.",
+  "@deleteGenericStep1": {
+    "description": "General step."
+  },
+  "deleteGenericStep2": "Look in account, privacy or security settings for an option to close or delete the account.",
+  "@deleteGenericStep2": {
+    "description": "General step."
+  },
+  "deleteGenericStep3": "If there isn't one, send the company the data-erasure request below from the email address you use with them.",
+  "@deleteGenericStep3": {
+    "description": "General step."
+  },
+  "deleteGenericStep4": "Keep the confirmation you receive.",
+  "@deleteGenericStep4": {
+    "description": "General step."
+  },
+  "deletePanelTemplateTitle": "Data-erasure request (GDPR / India DPDP)",
+  "@deletePanelTemplateTitle": {
+    "description": "Template heading."
+  },
+  "deletePanelTemplateHint": "Copy it, fill in the parts in [brackets] and send it from your own email to the company's privacy or support address. Off My List doesn't send it and doesn't add any of your details.",
+  "@deletePanelTemplateHint": {
+    "description": "Template explanation."
+  },
+  "deletePanelCopyTemplate": "Copy request",
+  "@deletePanelCopyTemplate": {
+    "description": "Copies the template."
+  },
+  "deletePanelCopied": "Copied. Paste it into a new email.",
+  "@deletePanelCopied": {
+    "description": "Shown after copying."
+  },
+  "deletePanelSuggestGuide": "Suggest a guide for {domain}",
+  "@deletePanelSuggestGuide": {
+    "description": "Opens a prefilled GitHub issue with only the domain.",
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      }
+    }
+  },
+  "deletePanelAllGuidesTitle": "Guides",
+  "@deletePanelAllGuidesTitle": {
+    "description": "Heading of the guide list."
+  },
+  "deletePanelNotListed": "Platform not listed?",
+  "@deletePanelNotListed": {
+    "description": "Heading above the general steps when no sender is chosen."
+  },
+  "deletePanelBackToList": "All guides",
+  "@deletePanelBackToList": {
+    "description": "Back to the guide list."
+  },
+  "deletePanelNote": "Note",
+  "@deletePanelNote": {
+    "description": "Heading for a guide note."
+  },
+  "erasureTemplateSubject": "Request to delete my personal data",
+  "@erasureTemplateSubject": {
+    "description": "Subject of the data-erasure request."
+  },
+  "erasureTemplateBody": "Hello {company} team,\n\nI am asking you to close my account and erase all personal data you hold about me, under Article 17 of the EU General Data Protection Regulation (GDPR) and, where it applies, Section 12 of India's Digital Personal Data Protection Act, 2023.\n\nThe email address registered with my account is: [your email address]\n\nPlease confirm in writing once my account and personal data have been deleted. If you need anything to verify my identity, please tell me what you need. Under the GDPR, please respond within one month.\n\nThank you,\n[your name]",
+  "@erasureTemplateBody": {
+    "description": "Body of the data-erasure request; the person fills in the bracketed parts.",
+    "placeholders": {
+      "company": {
+        "type": "String"
+      }
+    }
   }
 }

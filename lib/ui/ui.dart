@@ -4,6 +4,7 @@ export 'review/review_dashboard_controller.dart';
 export 'review/review_formatters.dart';
 export 'review/review_loading_skeleton.dart';
 export 'screens/connect_screen.dart';
+export 'screens/delete_account_panel.dart';
 export 'screens/finish_cleanup_tile.dart';
 export 'screens/finish_screen.dart';
 export 'screens/guide_wizard_screen.dart';

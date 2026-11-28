@@ -7,11 +7,14 @@ import '../../analysis/inbox_analysis_engine.dart';
 import '../../analysis/sender_category.dart';
 import '../../core/models/unsubscribe_record.dart';
 import '../../data/local_sync_state_store.dart';
+import '../../deletion/deletion_guide_repository.dart';
 import '../../l10n/app_localizations.dart';
+import '../../onboarding/link_opener.dart';
 import '../../unsubscribe/unsubscribe_session.dart';
 import '../review/review_dashboard_controller.dart';
 import '../review/review_formatters.dart';
 import '../review/review_loading_skeleton.dart';
+import 'delete_account_panel.dart';
 import 'scan_summary_screen.dart';
 import 'unsubscribe_flow.dart';
 
@@ -30,6 +33,8 @@ class ReviewScreen extends StatefulWidget {
     this.onOpenDeletionGuide,
     this.onProceedUnsubscribe,
     this.onOpenConnect,
+    this.deletionGuideRepository,
+    this.linkOpener,
     this.unsubscribeSessionFactory,
     super.key,
   });
@@ -57,6 +62,12 @@ class ReviewScreen extends StatefulWidget {
 
   /// Optional callback returning to Connect when credentials expire.
   final VoidCallback? onOpenConnect;
+
+  /// Source of account-deletion guides (defaults to the bundled guides).
+  final DeletionGuideRepository? deletionGuideRepository;
+
+  /// Opens official pages and guide feedback links in an in-app browser tab.
+  final LinkOpener? linkOpener;
 
   /// Builds the unsubscribe batch; tests inject fakes. Defaults to fresh
   /// headers over read-only IMAP and real one-click/link/mail handling.
@@ -182,14 +193,24 @@ class _ReviewScreenState extends State<ReviewScreen>
     );
   }
 
+  late final DeletionGuideRepository _deletionGuides =
+      widget.deletionGuideRepository ?? DeletionGuideRepository();
+
   void _handleDeleteAccount([SenderAnalysis? sender]) {
     final callback = widget.onOpenDeletionGuide;
     if (callback != null) {
       callback(sender);
       return;
     }
-    final l10n = AppLocalizations.of(context);
-    _showNotice(l10n.reviewDeleteAccountPlaceholder);
+    final domain = sender?.senderDomain;
+    unawaited(
+      showDeleteAccountPanel(
+        context,
+        repository: _deletionGuides,
+        linkOpener: widget.linkOpener ?? const UrlLauncherLinkOpener(),
+        senderDomain: domain == null || domain.isEmpty ? null : domain,
+      ),
+    );
   }
 
   Future<void> _handleProceedUnsubscribe() async {
@@ -232,15 +253,6 @@ class _ReviewScreenState extends State<ReviewScreen>
       source: await _controller.createFreshUnsubscribeSource(),
       onRecords: onRecords,
     );
-  }
-
-  void _showNotice(String message) {
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    if (messenger == null) {
-      return;
-    }
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _openCategoryPicker(SenderAnalysis sender) async {

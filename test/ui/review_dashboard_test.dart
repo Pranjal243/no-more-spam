@@ -7,6 +7,7 @@ import 'package:inbox_reset/inbox_reset.dart';
 import 'package:inbox_reset/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../helpers/in_memory_guide_assets.dart';
 import '../helpers/in_memory_local_data_store.dart';
 
 double _contrastRatio(Color foreground, Color background) {
@@ -912,7 +913,7 @@ void main() {
     });
 
     testWidgets(
-        'sender cards open Still receiving and the deletion placeholder', (
+        'sender cards open Still receiving and the Delete-account panel', (
       tester,
     ) async {
       final controller = ReviewDashboardController(
@@ -922,7 +923,12 @@ void main() {
       addTearDown(controller.dispose);
 
       await tester.pumpWidget(
-        _wrapScreen(ReviewScreen(controller: controller)),
+        _wrapScreen(
+          ReviewScreen(
+            controller: controller,
+            deletionGuideRepository: testDeletionGuideRepository(),
+          ),
+        ),
       );
       await tester.pumpAndSettle();
 
@@ -949,10 +955,9 @@ void main() {
       await _scrollToSender(tester, deleteBtn);
       await tester.tap(deleteBtn);
       await tester.pumpAndSettle();
-      expect(
-        find.text('Step-by-step account-deletion guides are coming soon.'),
-        findsOneWidget,
-      );
+      // Step 7: the Delete-account panel; no guide for this sender yet.
+      expect(find.byKey(const Key('delete_panel')), findsOneWidget);
+      expect(find.text('No guide for chase.example yet'), findsOneWidget);
       // Users never see internal roadmap step numbers.
       expect(find.textContaining(RegExp(r'Step \d')), findsNothing);
     });
