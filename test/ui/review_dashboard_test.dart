@@ -279,6 +279,9 @@ final class _NoOpLinkOpener implements LinkOpener {
 }
 
 final class _FakeCredentialStore implements CredentialStore {
+  @override
+  Future<bool> hasAny() async => _items.isNotEmpty;
+
   final Map<String, ProviderCredentials> _items =
       <String, ProviderCredentials>{};
 
@@ -846,6 +849,8 @@ void main() {
       final wipeBtn = find.byKey(const Key('finish_wipe_local_data_button'));
       await tester.ensureVisible(wipeBtn);
       await tester.tap(wipeBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('wipe_confirm_dialog_confirm')));
       await tester.pumpAndSettle();
       expect(await store.loadAll(), isEmpty);
 

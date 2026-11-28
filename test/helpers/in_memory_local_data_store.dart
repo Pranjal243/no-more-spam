@@ -86,4 +86,22 @@ final class InMemoryLocalDataStore
   Future<void> clearAll() async {
     _root = <String, dynamic>{};
   }
+
+  @override
+  Future<DateTime?> lastSyncedAt() async {
+    final syncStates = _root['syncStates'];
+    if (syncStates is! Map<String, dynamic>) {
+      return null;
+    }
+    DateTime? latest;
+    for (final entry in syncStates.values.whereType<Map<String, dynamic>>()) {
+      final at = DateTime.tryParse(entry['lastSyncedAt'] as String? ?? '');
+      if (at != null &&
+          at.millisecondsSinceEpoch != 0 &&
+          (latest == null || at.isAfter(latest))) {
+        latest = at;
+      }
+    }
+    return latest;
+  }
 }

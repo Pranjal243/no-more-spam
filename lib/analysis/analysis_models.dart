@@ -42,6 +42,7 @@ final class SenderAnalysis {
     this.matchedSignals = const <String>[],
     this.userCategoryOverride,
     this.unsubscribeRecord = UnsubscribeRecord.none,
+    this.deletionGuideOpenedAt,
   });
 
   /// Canonical grouping key (`list:<listId>`, `domain:<domain>`, or address).
@@ -92,6 +93,10 @@ final class SenderAnalysis {
   /// Unsubscribe status of this sender (stored locally, no URLs).
   final UnsubscribeRecord unsubscribeRecord;
 
+  /// When the user last opened the Delete-account panel for this sender
+  /// (local only; used for the Finish summary).
+  final DateTime? deletionGuideOpenedAt;
+
   /// Preferred unsubscribe method (`oneClick` > `https` > `mailto` > `none`).
   UnsubscribeMethod get unsubscribeMethod => unsubscribeInfo.bestMethod;
 
@@ -111,6 +116,7 @@ final class SenderAnalysis {
     bool clearUserCategoryOverride = false,
     double? noiseContribution,
     UnsubscribeRecord? unsubscribeRecord,
+    DateTime? deletionGuideOpenedAt,
   }) {
     return SenderAnalysis(
       senderKey: senderKey,
@@ -131,6 +137,8 @@ final class SenderAnalysis {
           : (userCategoryOverride ?? this.userCategoryOverride),
       noiseContribution: noiseContribution ?? this.noiseContribution,
       unsubscribeRecord: unsubscribeRecord ?? this.unsubscribeRecord,
+      deletionGuideOpenedAt:
+          deletionGuideOpenedAt ?? this.deletionGuideOpenedAt,
     );
   }
 
@@ -156,6 +164,7 @@ final class SenderAnalysis {
       categoryConfidence: confidence,
       userCategoryOverride: userCategoryOverride,
       unsubscribe: unsubscribeRecord,
+      deletionGuideOpenedAt: deletionGuideOpenedAt,
     );
   }
 }

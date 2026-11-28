@@ -6,6 +6,9 @@ import 'package:inbox_reset/inbox_reset.dart';
 import '../helpers/in_memory_local_data_store.dart';
 
 final class _MemoryCredentialStore implements CredentialStore {
+  @override
+  Future<bool> hasAny() async => _values.isNotEmpty;
+
   final Map<String, ProviderCredentials> _values = {};
 
   @override

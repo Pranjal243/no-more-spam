@@ -8,6 +8,9 @@ import '../helpers/in_memory_local_data_store.dart';
 const _providerId = 'gmail_imap';
 
 final class _MemoryCredentialStore implements CredentialStore {
+  @override
+  Future<bool> hasAny() async => _values.isNotEmpty;
+
   final Map<String, ProviderCredentials> _values = {
     _providerId: const ProviderCredentials(
       email: 'me@gmail.com',

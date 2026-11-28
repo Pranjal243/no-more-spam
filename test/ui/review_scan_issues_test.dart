@@ -7,6 +7,9 @@ import '../helpers/in_memory_local_data_store.dart';
 
 final class _EmptyCredentialStore implements CredentialStore {
   @override
+  Future<bool> hasAny() async => false;
+
+  @override
   Future<ProviderCredentials?> read(String providerId) async => null;
 
   @override

@@ -14,6 +14,10 @@ abstract interface class SyncStateRepository {
 
   /// Wipes all persisted sync checkpoints (used in Finish & Clean-up).
   Future<void> clearAll();
+
+  /// Most recent `lastSyncedAt` across all saved checkpoints (the last
+  /// completed scan), or `null` when none is saved.
+  Future<DateTime?> lastSyncedAt();
 }
 
 /// Hardware-backed credential storage contract (Keychain / Keystore).
@@ -29,4 +33,7 @@ abstract interface class CredentialStore {
 
   /// Wipes all credentials during the Finish & Clean-up flow.
   Future<void> clearAll();
+
+  /// Whether any credentials are stored.
+  Future<bool> hasAny();
 }

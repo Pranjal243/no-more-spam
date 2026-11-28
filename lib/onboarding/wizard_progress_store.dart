@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../data/app_local_data_store.dart';
+
 /// Non-sensitive snapshot of the user's current onboarding wizard position.
 ///
 /// Never stores email addresses, passwords, or account identifiers.
@@ -88,12 +90,32 @@ final class InMemoryWizardProgressStore implements WizardProgressStore {
 }
 
 /// File-backed [WizardProgressStore] persisting only `guideId` and `stepIndex`.
+///
+/// When [storageMode] reports memory-only mode (device protection could not
+/// be confirmed), progress is kept in memory and never written to disk, the
+/// same as the sender data.
 final class FileWizardProgressStore implements WizardProgressStore {
   /// Creates a [FileWizardProgressStore].
   FileWizardProgressStore({
     Future<Directory> Function()? directoryProvider,
     this.fileName = 'inbox_reset_wizard_progress.json',
+    this.storageMode,
   }) : _directoryProvider = directoryProvider ?? getApplicationSupportDirectory;
+
+  /// Storage mode shared with the sender data store, if any.
+  final LocalStorageMode? storageMode;
+
+  Future<bool> _memoryOnly() async {
+    final mode = storageMode;
+    if (mode == null) {
+      return false;
+    }
+    try {
+      return await mode.isMemoryOnly();
+    } on Object {
+      return true;
+    }
+  }
 
   /// App-private directory filename.
   final String fileName;
@@ -112,6 +134,9 @@ final class FileWizardProgressStore implements WizardProgressStore {
 
   @override
   Future<WizardProgress?> load() async {
+    if (await _memoryOnly()) {
+      return _fallback;
+    }
     final file = await _resolveFile();
     if (file == null) {
       return _fallback;
@@ -137,6 +162,9 @@ final class FileWizardProgressStore implements WizardProgressStore {
   @override
   Future<void> save(WizardProgress progress) async {
     _fallback = progress;
+    if (await _memoryOnly()) {
+      return;
+    }
     final file = await _resolveFile();
     if (file == null) {
       return;
