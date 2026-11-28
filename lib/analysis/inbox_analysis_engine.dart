@@ -151,8 +151,14 @@ final class InboxAnalysisEngine {
           (aggregate.senderKey ?? aggregate.senderAddress).trim().toLowerCase():
               aggregate.unsubscribe,
     });
-    await aggregateStore.saveAll(carried.aggregates);
-    return carried;
+    final withGuides = withDeletionGuideOpened(carried, <String, DateTime>{
+      for (final aggregate in existing)
+        if (aggregate.deletionGuideOpenedAt case final openedAt?)
+          (aggregate.senderKey ?? aggregate.senderAddress).trim().toLowerCase():
+              openedAt,
+    });
+    await aggregateStore.saveAll(withGuides.aggregates);
+    return withGuides;
   }
 
   /// Merges [fresh] aggregates (from newly synced headers only) into
@@ -230,6 +236,8 @@ final class InboxAnalysisEngine {
                 ? previous.unsubscribe
                 : incoming.unsubscribe)
             .withMailReceivedAt(last),
+        deletionGuideOpenedAt:
+            previous.deletionGuideOpenedAt ?? incoming.deletionGuideOpenedAt,
       );
     }
     return merged.values.toList(growable: false);
@@ -351,6 +359,7 @@ final class InboxAnalysisEngine {
           confidence: aggregate.categoryConfidence,
           userCategoryOverride: aggregate.userCategoryOverride,
           unsubscribeRecord: aggregate.unsubscribe,
+          deletionGuideOpenedAt: aggregate.deletionGuideOpenedAt,
           noiseContribution: 0,
         ),
       );
@@ -380,6 +389,30 @@ final class InboxAnalysisEngine {
           sender.copyWith(
             unsubscribeRecord: record.withMailReceivedAt(sender.lastSeen),
           )
+        else
+          sender,
+    ];
+    return _finalizeResult(
+      totalMessages: current.totalMessages,
+      senders: updatedSenders,
+      ranInIsolate: current.ranInIsolate,
+      analyzedAt: current.analyzedAt,
+    );
+  }
+
+  /// Applies "deletion guide opened" times (keyed by lower-cased sender key)
+  /// to [current].
+  static InboxAnalysisResult withDeletionGuideOpened(
+    InboxAnalysisResult current,
+    Map<String, DateTime> openedAt,
+  ) {
+    if (openedAt.isEmpty) {
+      return current;
+    }
+    final updatedSenders = <SenderAnalysis>[
+      for (final sender in current.senders)
+        if (openedAt[sender.senderKey.toLowerCase()] case final at?)
+          sender.copyWith(deletionGuideOpenedAt: at)
         else
           sender,
     ];

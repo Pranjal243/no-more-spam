@@ -32,6 +32,7 @@ final class SenderAggregate {
     this.categoryConfidence = 0.0,
     this.userCategoryOverride,
     this.unsubscribe = UnsubscribeRecord.none,
+    this.deletionGuideOpenedAt,
   });
 
   /// Deserializes a [SenderAggregate] from JSON.
@@ -61,6 +62,9 @@ final class SenderAggregate {
           (json['categoryConfidence'] as num?)?.toDouble() ?? 0.0,
       userCategoryOverride: _parseCategory(rawOverride),
       unsubscribe: UnsubscribeRecord.fromJson(json['unsubscribe']),
+      deletionGuideOpenedAt: json['deletionGuideOpenedAt'] is String
+          ? DateTime.tryParse(json['deletionGuideOpenedAt'] as String)
+          : null,
     );
   }
 
@@ -119,6 +123,9 @@ final class SenderAggregate {
   /// Unsubscribe status, method, reason and request time (no URLs).
   final UnsubscribeRecord unsubscribe;
 
+  /// When the user last opened the Delete-account panel for this sender.
+  final DateTime? deletionGuideOpenedAt;
+
   /// Effective category respecting any local [userCategoryOverride].
   SenderCategory get effectiveCategory => userCategoryOverride ?? category;
 
@@ -142,6 +149,7 @@ final class SenderAggregate {
     SenderCategory? userCategoryOverride,
     bool clearUserCategoryOverride = false,
     UnsubscribeRecord? unsubscribe,
+    DateTime? deletionGuideOpenedAt,
   }) {
     return SenderAggregate(
       senderAddress: senderAddress ?? this.senderAddress,
@@ -164,6 +172,8 @@ final class SenderAggregate {
           ? null
           : (userCategoryOverride ?? this.userCategoryOverride),
       unsubscribe: unsubscribe ?? this.unsubscribe,
+      deletionGuideOpenedAt:
+          deletionGuideOpenedAt ?? this.deletionGuideOpenedAt,
     );
   }
 
@@ -189,6 +199,9 @@ final class SenderAggregate {
           'userCategoryOverride': userCategoryOverride!.name,
         if (unsubscribe.status != UnsubscribeStatus.none)
           'unsubscribe': unsubscribe.toJson(),
+        if (deletionGuideOpenedAt != null)
+          'deletionGuideOpenedAt':
+              deletionGuideOpenedAt!.toUtc().toIso8601String(),
       };
 
   /// JSON keys of full unsubscribe targets written by builds before
@@ -256,7 +269,8 @@ final class SenderAggregate {
         other.category == category &&
         other.categoryConfidence == categoryConfidence &&
         other.userCategoryOverride == userCategoryOverride &&
-        other.unsubscribe == unsubscribe;
+        other.unsubscribe == unsubscribe &&
+        other.deletionGuideOpenedAt == deletionGuideOpenedAt;
   }
 
   @override
@@ -278,6 +292,7 @@ final class SenderAggregate {
         categoryConfidence,
         userCategoryOverride,
         unsubscribe,
+        deletionGuideOpenedAt,
       );
 }
 
@@ -374,6 +389,25 @@ final class FileLocalDataStore
     };
     root['syncStates'] = syncStates;
     await _writeRoot(root);
+  }
+
+  @override
+  Future<DateTime?> lastSyncedAt() async {
+    final syncStates = (await _readRoot())['syncStates'];
+    if (syncStates is! Map<String, dynamic>) {
+      return null;
+    }
+    DateTime? latest;
+    for (final entry in syncStates.values) {
+      final raw = entry is Map<String, dynamic> ? entry['lastSyncedAt'] : null;
+      final at = raw is String ? DateTime.tryParse(raw) : null;
+      if (at != null &&
+          at.millisecondsSinceEpoch != 0 &&
+          (latest == null || at.isAfter(latest))) {
+        latest = at;
+      }
+    }
+    return latest;
   }
 
   @override

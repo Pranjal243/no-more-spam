@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app_config.dart';
 import '../../l10n/app_localizations.dart';
 import '../../onboarding/provider_domain_matcher.dart';
 import '../../onboarding/provider_guides.dart';
@@ -93,12 +94,12 @@ class _ProviderTilesScreenState extends State<ProviderTilesScreen> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  l10n.connectPrivacySheetBody1,
+                  l10n.connectPrivacySheetBody1(AppConfig.appName),
                   style: theme.textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  l10n.connectPrivacySheetBody2,
+                  l10n.connectPrivacySheetBody2(AppConfig.appName),
                   style: theme.textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 10),

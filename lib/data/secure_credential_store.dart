@@ -18,6 +18,9 @@ abstract interface class SecureStorageBackend {
 
   /// Deletes all entries managed by this secure storage container.
   Future<void> deleteAll();
+
+  /// Reads every entry in this secure storage container.
+  Future<Map<String, String>> readAll();
 }
 
 /// Default [SecureStorageBackend] backed by OS Keychain (iOS) and Keystore
@@ -49,6 +52,9 @@ final class FlutterSecureStorageBackend implements SecureStorageBackend {
 
   @override
   Future<void> deleteAll() => _storage.deleteAll();
+
+  @override
+  Future<Map<String, String>> readAll() => _storage.readAll();
 }
 
 /// Hardware-backed [CredentialStore] implementation.
@@ -110,4 +116,10 @@ final class SecureCredentialStore implements CredentialStore {
 
   @override
   Future<void> clearAll() => _backend.deleteAll();
+
+  @override
+  Future<bool> hasAny() async {
+    final all = await _backend.readAll();
+    return all.keys.any((key) => key.startsWith(_keyPrefix));
+  }
 }

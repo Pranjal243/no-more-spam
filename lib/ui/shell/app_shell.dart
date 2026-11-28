@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../analysis/analysis_models.dart';
 import '../../analysis/inbox_analysis_engine.dart';
+import '../../core/app_config.dart';
 import '../../core/models/message_header.dart';
 import '../../core/models/unsubscribe_record.dart';
 import '../../data/app_local_data_store.dart';
@@ -17,12 +18,14 @@ import '../../onboarding/link_opener.dart';
 import '../../onboarding/mailbox_connection_tester.dart';
 import '../../onboarding/onboarding_session.dart';
 import '../../onboarding/wizard_progress_store.dart';
+import '../../privacy/stored_data_report.dart';
 import '../../providers/imap/imap_reader_service.dart';
 import '../../unsubscribe/unsubscribe_session.dart';
 import '../review/review_dashboard_controller.dart';
 import '../screens/connect_screen.dart';
 import '../screens/finish_screen.dart';
 import '../screens/review_screen.dart';
+import '../screens/settings_screen.dart';
 
 /// Local stores shared by the onboarding session and the Review controller.
 typedef SharedLocalStores = ({
@@ -153,6 +156,10 @@ class _AppShellState extends State<AppShell> {
   int _seenConnectionCount = 0;
   late final SenderAggregateStore _aggregateStore;
   late final SyncStateRepository _syncStateRepository;
+  late final CredentialStore _credentialStore;
+  late final WizardProgressStore _progressStore;
+  int _seenWipeCount = 0;
+  int _finishGeneration = 0;
 
   void _resolveLocalStores() {
     final stores = resolveSharedLocalStores(
@@ -167,21 +174,31 @@ class _AppShellState extends State<AppShell> {
   void initState() {
     super.initState();
     _resolveLocalStores();
+    _credentialStore = widget.credentialStore ?? SecureCredentialStore();
+    final aggregates = _aggregateStore;
+    // Wizard progress follows the sender data: memory-only when device
+    // protection is unavailable.
+    _progressStore = widget.progressStore ??
+        FileWizardProgressStore(
+          storageMode: aggregates is LocalStorageMode
+              ? aggregates as LocalStorageMode
+              : null,
+        );
     _ownsSessionController = widget.sessionController == null;
     _sessionController = widget.sessionController ??
         OnboardingSessionController(
-          credentialStore: widget.credentialStore,
+          credentialStore: _credentialStore,
           syncStateRepository: _syncStateRepository,
-          progressStore: widget.progressStore,
+          progressStore: _progressStore,
           aggregateStore: _aggregateStore,
         );
     _wasConnected = _sessionController.connectedGuide != null;
     _seenConnectionCount = _sessionController.connectionCount;
+    _seenWipeCount = _sessionController.wipeCount;
     _sessionController.addListener(_onSessionChanged);
 
     _ownsReviewController = widget.reviewController == null;
-    final effectiveCredStore =
-        widget.credentialStore ?? SecureCredentialStore();
+    final effectiveCredStore = _credentialStore;
     _reviewController = widget.reviewController ??
         ReviewDashboardController(
           aggregateStore: _aggregateStore,
@@ -223,12 +240,41 @@ class _AppShellState extends State<AppShell> {
     if (connected) {
       _reviewController.setActiveProviderId(guide.id);
       _reviewController.setHasStoredCredentials(true);
-    } else if (_wasConnected && !connected) {
+    }
+    if (_sessionController.wipeCount != _seenWipeCount) {
+      // Everything was wiped: drop in-memory results too.
+      _seenWipeCount = _sessionController.wipeCount;
       _reviewController.reset();
       _reviewController.setHasStoredCredentials(false);
+    }
+    if (!connected) {
+      // Disconnect keeps results; only the credentials are gone.
       unawaited(_reviewController.refreshCredentialStatus());
     }
     _wasConnected = connected;
+    if (mounted) {
+      setState(() => _finishGeneration++);
+    }
+  }
+
+  StoredDataInspector get _inspector => StoredDataInspector(
+        credentialStore: _credentialStore,
+        aggregateStore: _aggregateStore,
+        syncStateRepository: _syncStateRepository,
+      );
+
+  Future<void> _openSettings() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SettingsScreen(
+          sessionController: _sessionController,
+          inspector: _inspector,
+        ),
+      ),
+    );
+    if (mounted) {
+      setState(() => _finishGeneration++);
+    }
   }
 
   void _openConnectTab() {
@@ -252,7 +298,7 @@ class _AppShellState extends State<AppShell> {
     final screens = <Widget>[
       ConnectScreen(
         guideRepository: widget.guideRepository,
-        progressStore: widget.progressStore,
+        progressStore: _progressStore,
         linkOpener: widget.linkOpener,
         connectionTester: widget.connectionTester,
         sessionController: _sessionController,
@@ -274,11 +320,23 @@ class _AppShellState extends State<AppShell> {
         guideRepository: widget.guideRepository,
         linkOpener: widget.linkOpener,
         sessionController: _sessionController,
+        aggregateStore: _aggregateStore,
+        refreshGeneration: _finishGeneration,
       ),
     ];
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.appTitle)),
+      appBar: AppBar(
+        title: const Text(AppConfig.appName),
+        actions: <Widget>[
+          IconButton(
+            key: const Key('open_settings'),
+            tooltip: l10n.settingsTitle,
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: _openSettings,
+          ),
+        ],
+      ),
       body: SafeArea(
         child: IndexedStack(index: _selectedIndex, children: screens),
       ),
@@ -287,6 +345,9 @@ class _AppShellState extends State<AppShell> {
         onDestinationSelected: (index) {
           setState(() {
             _selectedIndex = index;
+            if (index == 2) {
+              _finishGeneration++;
+            }
           });
         },
         destinations: <NavigationDestination>[

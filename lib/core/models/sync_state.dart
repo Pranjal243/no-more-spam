@@ -93,3 +93,19 @@ final class SyncState {
         lastSyncedAt,
       );
 }
+
+/// Most recent [SyncState.lastSyncedAt] in [states], ignoring never-synced
+/// placeholders (epoch), or `null`.
+DateTime? latestSyncedAt(Iterable<SyncState> states) {
+  DateTime? latest;
+  for (final state in states) {
+    final at = state.lastSyncedAt;
+    if (at.millisecondsSinceEpoch == 0) {
+      continue;
+    }
+    if (latest == null || at.isAfter(latest)) {
+      latest = at;
+    }
+  }
+  return latest;
+}

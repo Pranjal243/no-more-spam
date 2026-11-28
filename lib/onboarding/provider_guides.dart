@@ -52,6 +52,11 @@ final class GuideImapPreset {
     if (useSsl is! bool) {
       throw const GuideSchemaException('imapPreset.useSsl must be a boolean.');
     }
+    // Credentials are only ever sent over TLS: a guide (bundled or remote)
+    // can never switch a provider to plain-text IMAP.
+    if (!useSsl) {
+      throw const GuideSchemaException('imapPreset.useSsl must be true.');
+    }
     return GuideImapPreset(host: host, port: port, useSsl: useSsl);
   }
 

@@ -7,6 +7,9 @@ import 'package:inbox_reset/providers/providers.dart';
 import '../helpers/fake_imap_server.dart';
 
 final class _MemoryCredentialBackend implements SecureStorageBackend {
+  @override
+  Future<Map<String, String>> readAll() async => Map<String, String>.of(_map);
+
   final Map<String, String> _map = <String, String>{};
 
   @override
@@ -219,7 +222,6 @@ void main() {
       expect(first.from, 'cafe@example.com');
       expect(first.fromDisplayName, 'Café News');
       expect(first.subject, 'Hello Café Weekly Update');
-      expect(first.plainTextBody, isNull);
       expect(first.headers['list-unsubscribe'], '<https://example.com/unsub>');
       expect(
         first.headers['list-unsubscribe-post'],
@@ -334,39 +336,7 @@ void main() {
     });
   });
 
-  group('ImapReaderService.fetchMessageBody and wipeAll', () {
-    test('fetches plain text via BODY.PEEK with HTML fallback', () async {
-      const rawHtmlBody =
-          '<html><body><p>Click <a href="https://b.test/u">here</a>'
-          '</p><script>bad()</script></body></html>';
-      server.messages = const <FakeImapMessage>[
-        FakeImapMessage(
-          uid: 10,
-          rawHeaders: 'From: a@example.com\r\n\r\n',
-          rawBody: 'Plain unsubscribe text: https://example.com/u',
-        ),
-        FakeImapMessage(
-          uid: 11,
-          rawHeaders: 'From: b@example.com\r\n\r\n',
-          bodyHeaders: 'Content-Type: text/html; charset=utf-8\r\n\r\n',
-          rawBody: rawHtmlBody,
-        ),
-      ];
-
-      final service = ImapReaderService(config: localConfig());
-
-      final plain = await service.fetchMessageBody(10);
-      expect(plain, contains('https://example.com/u'));
-
-      final converted = await service.fetchMessageBody(11);
-      expect(converted, 'Click here');
-      expect(converted, isNot(contains('bad()')));
-      expect(
-        server.receivedCommands.any((c) => c.contains('STORE')),
-        isFalse,
-      );
-    });
-
+  group('ImapReaderService.wipeAll', () {
     test('wipeAll clears secure credentials and local data store', () async {
       final tempDir = await Directory.systemTemp.createTemp('inbox_wipe_');
       addTearDown(() async {

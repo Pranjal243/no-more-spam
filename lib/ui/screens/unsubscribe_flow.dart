@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../analysis/analysis_models.dart';
+import '../../core/app_config.dart';
 import '../../core/models/unsubscribe_method.dart';
 import '../../core/models/unsubscribe_record.dart';
 import '../../l10n/app_localizations.dart';
@@ -163,7 +164,7 @@ class _UnsubscribeConfirmSheet extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      l10n.unsubConfirmNothingDeleted,
+                      l10n.unsubConfirmNothingDeleted(AppConfig.appName),
                       key: const Key('unsub_confirm_nothing_deleted'),
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.colorScheme.onSecondaryContainer,

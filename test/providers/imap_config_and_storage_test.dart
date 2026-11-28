@@ -5,6 +5,10 @@ import 'package:inbox_reset/data/data.dart';
 import 'package:inbox_reset/providers/providers.dart';
 
 final class _MemorySecureStorageBackend implements SecureStorageBackend {
+  @override
+  Future<Map<String, String>> readAll() async =>
+      Map<String, String>.of(_values);
+
   final Map<String, String> _values = <String, String>{};
 
   @override
@@ -69,7 +73,7 @@ void main() {
   });
 
   group('EmailMessage', () {
-    test('defaults plainTextBody to null and redacts PII in toString', () {
+    test('redacts PII in toString', () {
       final message = EmailMessage(
         uid: 12,
         from: 'digest@example.com',
@@ -80,7 +84,6 @@ void main() {
         },
       );
 
-      expect(message.plainTextBody, isNull);
       final rendered = message.toString();
       expect(rendered, isNot(contains('digest@example.com')));
       expect(rendered, isNot(contains('Top Stories')));

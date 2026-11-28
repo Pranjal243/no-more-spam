@@ -4,6 +4,7 @@ export 'core/core.dart';
 export 'data/data.dart';
 export 'deletion/deletion.dart';
 export 'onboarding/onboarding.dart';
+export 'privacy/privacy.dart';
 export 'providers/providers.dart';
 export 'ui/ui.dart';
 export 'unsubscribe/unsubscribe.dart';

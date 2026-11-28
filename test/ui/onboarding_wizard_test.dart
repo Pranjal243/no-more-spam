@@ -40,6 +40,9 @@ final class _FakeConnectionTester implements MailboxConnectionTester {
 }
 
 final class _FakeCredentialStore implements CredentialStore {
+  @override
+  Future<bool> hasAny() async => false;
+
   bool cleared = false;
 
   @override
@@ -760,6 +763,10 @@ void main() {
         find.byKey(const Key('finish_wipe_local_data_button')),
       );
       await tester.tap(find.byKey(const Key('finish_wipe_local_data_button')));
+      await tester.pumpAndSettle();
+      // Nothing is wiped until the user confirms.
+      expect(credStore.cleared, isFalse);
+      await tester.tap(find.byKey(const Key('wipe_confirm_dialog_confirm')));
       await tester.pumpAndSettle();
 
       expect(credStore.cleared, isTrue);

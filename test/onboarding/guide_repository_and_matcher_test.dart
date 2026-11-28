@@ -8,6 +8,9 @@ import 'package:inbox_reset/inbox_reset.dart';
 import '../helpers/fake_imap_server.dart';
 
 final class _MemoryCredentialStore implements CredentialStore {
+  @override
+  Future<bool> hasAny() async => items.isNotEmpty;
+
   final Map<String, ProviderCredentials> items =
       <String, ProviderCredentials>{};
 
@@ -32,6 +35,10 @@ final class _MemoryCredentialStore implements CredentialStore {
 }
 
 final class _MemoryCredentialBackend implements SecureStorageBackend {
+  @override
+  Future<Map<String, String>> readAll() async =>
+      Map<String, String>.of(_values);
+
   final Map<String, String> _values = <String, String>{};
 
   @override

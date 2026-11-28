@@ -46,13 +46,48 @@ final class OnboardingSessionController extends ChangeNotifier {
   /// incremental-sync checkpoint may belong to a different account.
   int get connectionCount => _connectionCount;
 
-  /// Clears stored credentials, local sync/aggregate stores, and wizard step.
-  Future<void> wipeAll() async {
+  int _wipeCount = 0;
+
+  /// Increments every time [wipeAll] runs, so listeners can drop in-memory
+  /// results as well.
+  int get wipeCount => _wipeCount;
+
+  /// Removes the stored email address and app password only. Sender data,
+  /// sync checkpoints and wizard progress stay.
+  Future<void> disconnect() async {
     await _credentialStore.clearAll();
-    await _syncStateRepository?.clearAll();
-    await _aggregateStore?.clearAll();
-    await _progressStore.clear();
     _connectedGuide = null;
     notifyListeners();
+  }
+
+  /// Removes everything the app stored on this device: credentials (secure
+  /// storage), sync checkpoints and sender aggregates (the sender data
+  /// file), and wizard progress. Guides are read from the app bundle and
+  /// kept in memory only, and the app keeps no preferences, so nothing else
+  /// is on disk. Every step runs even if an earlier one fails; the first
+  /// error is rethrown at the end.
+  Future<void> wipeAll() async {
+    Object? firstError;
+    StackTrace? firstStack;
+    Future<void> attempt(Future<void> Function() step) async {
+      try {
+        await step();
+      } on Object catch (error, stack) {
+        firstError ??= error;
+        firstStack ??= stack;
+      }
+    }
+
+    await attempt(_credentialStore.clearAll);
+    await attempt(() async => _syncStateRepository?.clearAll());
+    await attempt(() async => _aggregateStore?.clearAll());
+    await attempt(_progressStore.clear);
+    _connectedGuide = null;
+    _wipeCount++;
+    notifyListeners();
+    final error = firstError;
+    if (error != null) {
+      Error.throwWithStackTrace(error, firstStack!);
+    }
   }
 }

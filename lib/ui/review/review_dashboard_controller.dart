@@ -1019,6 +1019,26 @@ final class ReviewDashboardController extends ChangeNotifier {
     }
   }
 
+  /// Records that the Delete-account panel was opened for [senderKey] and
+  /// saves it (the Finish summary counts these). Stores only the time.
+  Future<void> markDeletionGuideOpened(String senderKey, {DateTime? at}) async {
+    final current = _result;
+    if (current == null) {
+      return;
+    }
+    final next = InboxAnalysisEngine.withDeletionGuideOpened(current, {
+      senderKey.toLowerCase(): (at ?? DateTime.now()).toUtc(),
+    });
+    _result = next;
+    _invalidateCache();
+    notifyListeners();
+
+    final store = _aggregateStore ?? (await _resolveStores()).aggregateStore;
+    if (store != null) {
+      await store.saveAll(next.aggregates);
+    }
+  }
+
   /// Wipes in-memory review results and selection state back to empty.
   void reset() {
     _activeCancellationToken?.cancel();

@@ -45,6 +45,9 @@ final class MemoryOnlyLocalDataStore
     _aggregates = const <SenderAggregate>[];
     _syncStates.clear();
   }
+
+  @override
+  Future<DateTime?> lastSyncedAt() async => latestSyncedAt(_syncStates.values);
 }
 
 /// The app's single on-device store for sync checkpoints and per-sender
@@ -136,6 +139,10 @@ final class AppLocalDataStore
   @override
   Future<void> save(SyncState state) async =>
       (await _resolve()).sync.save(state);
+
+  @override
+  Future<DateTime?> lastSyncedAt() async =>
+      (await _resolve()).sync.lastSyncedAt();
 
   @override
   Future<void> clearAll() async {

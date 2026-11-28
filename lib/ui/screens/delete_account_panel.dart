@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app_config.dart';
 import '../../deletion/deletion_guide.dart';
 import '../../deletion/deletion_guide_repository.dart';
 import '../../deletion/guide_feedback_links.dart';
@@ -437,7 +438,10 @@ class _ErasureTemplateCardState extends State<_ErasureTemplateCard> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           _Heading(l10n.deletePanelTemplateTitle),
-          Text(l10n.deletePanelTemplateHint, style: theme.textTheme.bodySmall),
+          Text(
+            l10n.deletePanelTemplateHint(AppConfig.appName),
+            style: theme.textTheme.bodySmall,
+          ),
           const SizedBox(height: 10),
           SelectableText(
             '$subject\n\n$body',

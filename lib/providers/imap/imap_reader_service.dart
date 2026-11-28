@@ -13,7 +13,6 @@ import '../../data/local_sync_state_store.dart';
 import '../../data/sync_state_repository.dart';
 import '../email_provider.dart';
 import 'cancellation_token.dart';
-import 'html_to_text.dart';
 import 'imap_config.dart';
 import 'imap_fetch_result.dart';
 
@@ -44,7 +43,6 @@ final class ImapReaderService implements EmailProvider {
     Duration commandTimeout = const Duration(seconds: 30),
     int batchSize = 200,
     int defaultSinceDays = 30,
-    int maxBodyBytes = 256 * 1024,
     int maxRetries = 2,
     Duration initialBackoff = const Duration(milliseconds: 250),
     ImapClientFactory? clientFactory,
@@ -60,7 +58,6 @@ final class ImapReaderService implements EmailProvider {
       commandTimeout,
       batchSize,
       defaultSinceDays,
-      maxBodyBytes,
       maxRetries,
       initialBackoff,
       clientFactory ?? _defaultClientFactory,
@@ -78,7 +75,6 @@ final class ImapReaderService implements EmailProvider {
     this.commandTimeout,
     this.batchSize,
     this.defaultSinceDays,
-    this.maxBodyBytes,
     this.maxRetries,
     this.initialBackoff,
     this._clientFactory,
@@ -129,9 +125,6 @@ final class ImapReaderService implements EmailProvider {
 
   /// Default lookback window in days when `lastSyncedUid == 0`.
   final int defaultSinceDays;
-
-  /// Byte cap applied to explicit `fetchMessageBody` requests (256 KB).
-  final int maxBodyBytes;
 
   /// Maximum retries for transient [NetworkError] or [TimeoutError] failures.
   final int maxRetries;
@@ -398,51 +391,6 @@ final class ImapReaderService implements EmailProvider {
                 messages: List<EmailMessage>.unmodifiable(messages),
                 syncState: nextState,
               );
-            },
-          );
-        },
-      );
-    });
-  }
-
-  /// Explicitly fetches a single message body in read-only mode (`BODY.PEEK`).
-  ///
-  /// Caps transfer size at [maxBodyBytes], prefers `text/plain`, and converts
-  /// `text/html` to plain text when no plain-text part exists. Never sets
-  /// `\Seen`.
-  Future<String?> fetchMessageBody(
-    int uid, {
-    String folder = 'INBOX',
-    ImapConfig? configOverride,
-  }) {
-    final config = configOverride ?? _requireConfig();
-    return _runExclusive(() {
-      return _withBackoff(
-        operation: () {
-          return _withSession(
-            config,
-            (client) async {
-              final examined = await _examineFolder(client, folder);
-              if (examined.isReadWrite) {
-                throw _readWriteRejected;
-              }
-              const c1 = '(UID FLAGS BODY.PEEK[HEADER.FIELDS (';
-              const c2 = 'CONTENT-TYPE CONTENT-TRANSFER-ENCODING ';
-              const c3 = 'MIME-VERSION)] ';
-              final c4 = 'BODY.PEEK[TEXT]<0.$maxBodyBytes>)';
-              final criteria = '$c1$c2$c3$c4';
-              _logProtocol('C: UID FETCH $uid $criteria');
-              final result = await _runCommand(
-                () => client.uidFetchMessage(
-                  uid,
-                  criteria,
-                  responseTimeout: commandTimeout,
-                ),
-              );
-              if (result.messages.isEmpty) {
-                return null;
-              }
-              return _extractPlainTextBody(result.messages.first);
             },
           );
         },
@@ -775,38 +723,6 @@ final class ImapReaderService implements EmailProvider {
       date: date,
       headers: headerMap,
     );
-  }
-
-  String? _extractPlainTextBody(MimeMessage mime) {
-    final plain = mime.decodeTextPlainPart();
-    if (plain != null && plain.trim().isNotEmpty) {
-      return _capText(plain);
-    }
-
-    final html = mime.decodeTextHtmlPart();
-    if (html != null && html.trim().isNotEmpty) {
-      final converted = htmlToPlainText(html);
-      return converted.isEmpty ? null : _capText(converted);
-    }
-
-    final raw = mime.decodeContentText();
-    if (raw == null || raw.trim().isEmpty) {
-      return null;
-    }
-    final htmlTagPattern = RegExp(
-      r'<(html|body|div|p|br|table|a)\b',
-      caseSensitive: false,
-    );
-    final looksLikeHtml = htmlTagPattern.hasMatch(raw);
-    final result = looksLikeHtml ? htmlToPlainText(raw) : raw.trim();
-    return result.isEmpty ? null : _capText(result);
-  }
-
-  String _capText(String text) {
-    if (text.length <= maxBodyBytes) {
-      return text;
-    }
-    return text.substring(0, maxBodyBytes);
   }
 
   static String _unfoldHeader(String value) {
