@@ -478,10 +478,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reviewSenderStillReceivingLabel => 'Still receiving';
 
   @override
-  String get reviewDeleteAccountPlaceholder =>
-      'Step-by-step account-deletion guides are coming soon.';
-
-  @override
   String get reviewScanCancelButton => 'Cancel';
 
   @override
@@ -697,4 +693,133 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reviewRescanButton => 'Scan again';
+
+  @override
+  String deletePanelTitle(String platform) {
+    return 'Delete your $platform account';
+  }
+
+  @override
+  String get deletePanelGenericTitle => 'Delete an account';
+
+  @override
+  String get deletePanelLoading => 'Loading deletion guides…';
+
+  @override
+  String get deletePanelUnverified => 'Not yet verified';
+
+  @override
+  String get deletePanelUnverifiedBody =>
+      'A person hasn\'t checked these steps yet. If anything differs, follow the platform\'s own help pages.';
+
+  @override
+  String deletePanelDifficulty(String level) {
+    return 'Difficulty: $level';
+  }
+
+  @override
+  String get deleteDifficultyEasy => 'Easy';
+
+  @override
+  String get deleteDifficultyMedium => 'Medium';
+
+  @override
+  String get deleteDifficultyHard => 'Hard';
+
+  @override
+  String get deleteDifficultyContactSupport => 'Contact support';
+
+  @override
+  String get deletePanelWarningsTitle => 'Before you delete';
+
+  @override
+  String get deleteWarningExport =>
+      'Download a copy of your data first. Deleting an account usually can\'t be undone.';
+
+  @override
+  String get deleteWarningSubscriptions =>
+      'Cancel paid subscriptions first. Deleting the account may not stop billing.';
+
+  @override
+  String get deletePanelStepsTitle => 'Steps';
+
+  @override
+  String deletePanelOpenOfficial(String host) {
+    return 'Open official page ($host)';
+  }
+
+  @override
+  String deletePanelLastVerified(String date) {
+    return 'Last verified $date';
+  }
+
+  @override
+  String deletePanelDrafted(String date) {
+    return 'Drafted $date';
+  }
+
+  @override
+  String get deletePanelReportOutdated => 'Report outdated guide';
+
+  @override
+  String deletePanelNoGuideTitle(String domain) {
+    return 'No guide for $domain yet';
+  }
+
+  @override
+  String get deletePanelGenericStepsTitle => 'General steps';
+
+  @override
+  String get deleteGenericStep1 =>
+      'Sign in to your account on the company\'s website or app.';
+
+  @override
+  String get deleteGenericStep2 =>
+      'Look in account, privacy or security settings for an option to close or delete the account.';
+
+  @override
+  String get deleteGenericStep3 =>
+      'If there isn\'t one, send the company the data-erasure request below from the email address you use with them.';
+
+  @override
+  String get deleteGenericStep4 => 'Keep the confirmation you receive.';
+
+  @override
+  String get deletePanelTemplateTitle =>
+      'Data-erasure request (GDPR / India DPDP)';
+
+  @override
+  String get deletePanelTemplateHint =>
+      'Copy it, fill in the parts in [brackets] and send it from your own email to the company\'s privacy or support address. Off My List doesn\'t send it and doesn\'t add any of your details.';
+
+  @override
+  String get deletePanelCopyTemplate => 'Copy request';
+
+  @override
+  String get deletePanelCopied => 'Copied. Paste it into a new email.';
+
+  @override
+  String deletePanelSuggestGuide(String domain) {
+    return 'Suggest a guide for $domain';
+  }
+
+  @override
+  String get deletePanelAllGuidesTitle => 'Guides';
+
+  @override
+  String get deletePanelNotListed => 'Platform not listed?';
+
+  @override
+  String get deletePanelBackToList => 'All guides';
+
+  @override
+  String get deletePanelNote => 'Note';
+
+  @override
+  String get erasureTemplateSubject => 'Request to delete my personal data';
+
+  @override
+  String erasureTemplateBody(String company) {
+    return 'Hello $company team,\n\nI am asking you to close my account and erase all personal data you hold about me, under Article 17 of the EU General Data Protection Regulation (GDPR) and, where it applies, Section 12 of India\'s Digital Personal Data Protection Act, 2023.\n\nThe email address registered with my account is: [your email address]\n\nPlease confirm in writing once my account and personal data have been deleted. If you need anything to verify my identity, please tell me what you need. Under the GDPR, please respond within one month.\n\nThank you,\n[your name]';
+  }
 }

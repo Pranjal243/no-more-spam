@@ -10,6 +10,7 @@ import '../../data/app_local_data_store.dart';
 import '../../data/local_sync_state_store.dart';
 import '../../data/secure_credential_store.dart';
 import '../../data/sync_state_repository.dart';
+import '../../deletion/deletion_guide_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../onboarding/guide_repository.dart';
 import '../../onboarding/link_opener.dart';
@@ -63,6 +64,7 @@ class AppShell extends StatefulWidget {
   /// Creates the [AppShell].
   const AppShell({
     this.guideRepository,
+    this.deletionGuideRepository,
     this.progressStore,
     this.linkOpener,
     this.connectionTester,
@@ -83,6 +85,9 @@ class AppShell extends StatefulWidget {
 
   /// Optional guide repository override.
   final GuideRepository? guideRepository;
+
+  /// Source of account-deletion guides (defaults to the bundled guides).
+  final DeletionGuideRepository? deletionGuideRepository;
 
   /// Optional wizard step persistence override.
   final WizardProgressStore? progressStore;
@@ -255,6 +260,8 @@ class _AppShellState extends State<AppShell> {
       ),
       ReviewScreen(
         controller: _reviewController,
+        linkOpener: widget.linkOpener,
+        deletionGuideRepository: widget.deletionGuideRepository,
         aggregateStore: _aggregateStore,
         analysisEngine: widget.analysisEngine,
         onOpenStillReceiving: widget.onOpenStillReceiving,

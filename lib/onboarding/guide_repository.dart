@@ -54,7 +54,9 @@ final class ZeroIdentityHttpGuideFetcher implements GuideRemoteFetcher {
       ..userAgent = null;
     try {
       final request = await client.getUrl(uri).timeout(timeout);
-      request.followRedirects = true;
+      // A static guide host has no reason to redirect, and following one
+      // could leave HTTPS.
+      request.followRedirects = false;
       request.cookies.clear();
       request.headers.removeAll(HttpHeaders.cookieHeader);
       request.headers.set(HttpHeaders.acceptHeader, 'application/json');
@@ -83,6 +85,49 @@ final class ZeroIdentityHttpGuideFetcher implements GuideRemoteFetcher {
         uri.host.isNotEmpty &&
         !uri.hasQuery &&
         uri.userInfo.isEmpty;
+  }
+}
+
+/// Result of [loadValidatedGuideJson].
+final class ValidatedGuideJson<T> {
+  /// Creates a [ValidatedGuideJson].
+  const ValidatedGuideJson({required this.value, required this.fromRemote});
+
+  /// The validated document.
+  final T value;
+
+  /// Whether [value] came from a validated remote refresh.
+  final bool fromRemote;
+}
+
+/// Loads the bundled JSON asset at [assetPath], validates it with [parse],
+/// and, when [refreshRemote] and a safe [remoteUri] are given, tries a
+/// zero-identity HTTPS refresh through [fetcher]. Remote data that fails
+/// [parse] (schema validation), any network failure and any unsafe URL all
+/// fall back to the bundled copy. Shared by every guide file.
+Future<ValidatedGuideJson<T>> loadValidatedGuideJson<T>({
+  required AssetBundle assetBundle,
+  required String assetPath,
+  required T Function(String raw) parse,
+  required GuideRemoteFetcher fetcher,
+  Uri? remoteUri,
+  bool refreshRemote = true,
+}) async {
+  final bundled = parse(await assetBundle.loadString(assetPath));
+  final uri = remoteUri;
+  if (!refreshRemote ||
+      uri == null ||
+      !ZeroIdentityHttpGuideFetcher.isSafeStaticGuideUri(uri)) {
+    return ValidatedGuideJson<T>(value: bundled, fromRemote: false);
+  }
+  try {
+    final remoteRaw = await fetcher.fetchJson(uri);
+    if (remoteRaw == null || remoteRaw.trim().isEmpty) {
+      return ValidatedGuideJson<T>(value: bundled, fromRemote: false);
+    }
+    return ValidatedGuideJson<T>(value: parse(remoteRaw), fromRemote: true);
+  } on Object catch (_) {
+    return ValidatedGuideJson<T>(value: bundled, fromRemote: false);
   }
 }
 
@@ -116,23 +161,17 @@ final class GuideRepository {
   /// Any network failure, unsafe URL, or schema validation failure silently
   /// falls back to the validated bundled copy.
   Future<GuideLoadResult> loadCatalog({bool refreshRemote = true}) async {
-    final bundled = await loadBundled();
-    final uri = remoteUri;
-    if (!refreshRemote ||
-        uri == null ||
-        !ZeroIdentityHttpGuideFetcher.isSafeStaticGuideUri(uri)) {
-      return GuideLoadResult(catalog: bundled, fromRemote: false);
-    }
-
-    try {
-      final remoteRaw = await _remoteFetcher.fetchJson(uri);
-      if (remoteRaw == null || remoteRaw.trim().isEmpty) {
-        return GuideLoadResult(catalog: bundled, fromRemote: false);
-      }
-      final parsed = ProviderGuideCatalog.fromJsonString(remoteRaw);
-      return GuideLoadResult(catalog: parsed, fromRemote: true);
-    } on Object catch (_) {
-      return GuideLoadResult(catalog: bundled, fromRemote: false);
-    }
+    final loaded = await loadValidatedGuideJson<ProviderGuideCatalog>(
+      assetBundle: _assetBundle,
+      assetPath: bundledAssetPath,
+      parse: ProviderGuideCatalog.fromJsonString,
+      fetcher: _remoteFetcher,
+      remoteUri: remoteUri,
+      refreshRemote: refreshRemote,
+    );
+    return GuideLoadResult(
+      catalog: loaded.value,
+      fromRemote: loaded.fromRemote,
+    );
   }
 }

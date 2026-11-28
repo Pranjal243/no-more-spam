@@ -17,3 +17,6 @@ ios/.symlinks/
 !.env.example
 .idea/
 *.iml
+
+# Generated guide site (tool/build_guide_site.dart)
+site/

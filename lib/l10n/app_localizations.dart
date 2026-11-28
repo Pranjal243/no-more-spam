@@ -886,12 +886,6 @@ abstract class AppLocalizations {
   /// **'Still receiving'**
   String get reviewSenderStillReceivingLabel;
 
-  /// Placeholder message when tapping Delete my account before Step 7.
-  ///
-  /// In en, this message translates to:
-  /// **'Step-by-step account-deletion guides are coming soon.'**
-  String get reviewDeleteAccountPlaceholder;
-
   /// Button cancelling an in-progress inbox header scan.
   ///
   /// In en, this message translates to:
@@ -1227,6 +1221,216 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Scan again'**
   String get reviewRescanButton;
+
+  /// Delete-account panel title.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete your {platform} account'**
+  String deletePanelTitle(String platform);
+
+  /// Panel title when no sender is chosen.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete an account'**
+  String get deletePanelGenericTitle;
+
+  /// Shown while guides load.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading deletion guides…'**
+  String get deletePanelLoading;
+
+  /// Label on guides a person has not checked yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not yet verified'**
+  String get deletePanelUnverified;
+
+  /// Explains the Not yet verified label.
+  ///
+  /// In en, this message translates to:
+  /// **'A person hasn\'t checked these steps yet. If anything differs, follow the platform\'s own help pages.'**
+  String get deletePanelUnverifiedBody;
+
+  /// Difficulty label.
+  ///
+  /// In en, this message translates to:
+  /// **'Difficulty: {level}'**
+  String deletePanelDifficulty(String level);
+
+  /// Difficulty.
+  ///
+  /// In en, this message translates to:
+  /// **'Easy'**
+  String get deleteDifficultyEasy;
+
+  /// Difficulty.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium'**
+  String get deleteDifficultyMedium;
+
+  /// Difficulty.
+  ///
+  /// In en, this message translates to:
+  /// **'Hard'**
+  String get deleteDifficultyHard;
+
+  /// Difficulty: no confirmed self-service page.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact support'**
+  String get deleteDifficultyContactSupport;
+
+  /// Warnings heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Before you delete'**
+  String get deletePanelWarningsTitle;
+
+  /// Warning.
+  ///
+  /// In en, this message translates to:
+  /// **'Download a copy of your data first. Deleting an account usually can\'t be undone.'**
+  String get deleteWarningExport;
+
+  /// Warning.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel paid subscriptions first. Deleting the account may not stop billing.'**
+  String get deleteWarningSubscriptions;
+
+  /// Steps heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Steps'**
+  String get deletePanelStepsTitle;
+
+  /// Opens the platform's own page; shows only the host.
+  ///
+  /// In en, this message translates to:
+  /// **'Open official page ({host})'**
+  String deletePanelOpenOfficial(String host);
+
+  /// When a person last checked the guide.
+  ///
+  /// In en, this message translates to:
+  /// **'Last verified {date}'**
+  String deletePanelLastVerified(String date);
+
+  /// Date an unverified guide was written.
+  ///
+  /// In en, this message translates to:
+  /// **'Drafted {date}'**
+  String deletePanelDrafted(String date);
+
+  /// Opens a prefilled GitHub issue with only the guide name.
+  ///
+  /// In en, this message translates to:
+  /// **'Report outdated guide'**
+  String get deletePanelReportOutdated;
+
+  /// Fallback title.
+  ///
+  /// In en, this message translates to:
+  /// **'No guide for {domain} yet'**
+  String deletePanelNoGuideTitle(String domain);
+
+  /// Heading for general steps.
+  ///
+  /// In en, this message translates to:
+  /// **'General steps'**
+  String get deletePanelGenericStepsTitle;
+
+  /// General step.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to your account on the company\'s website or app.'**
+  String get deleteGenericStep1;
+
+  /// General step.
+  ///
+  /// In en, this message translates to:
+  /// **'Look in account, privacy or security settings for an option to close or delete the account.'**
+  String get deleteGenericStep2;
+
+  /// General step.
+  ///
+  /// In en, this message translates to:
+  /// **'If there isn\'t one, send the company the data-erasure request below from the email address you use with them.'**
+  String get deleteGenericStep3;
+
+  /// General step.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the confirmation you receive.'**
+  String get deleteGenericStep4;
+
+  /// Template heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Data-erasure request (GDPR / India DPDP)'**
+  String get deletePanelTemplateTitle;
+
+  /// Template explanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy it, fill in the parts in [brackets] and send it from your own email to the company\'s privacy or support address. Off My List doesn\'t send it and doesn\'t add any of your details.'**
+  String get deletePanelTemplateHint;
+
+  /// Copies the template.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy request'**
+  String get deletePanelCopyTemplate;
+
+  /// Shown after copying.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied. Paste it into a new email.'**
+  String get deletePanelCopied;
+
+  /// Opens a prefilled GitHub issue with only the domain.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggest a guide for {domain}'**
+  String deletePanelSuggestGuide(String domain);
+
+  /// Heading of the guide list.
+  ///
+  /// In en, this message translates to:
+  /// **'Guides'**
+  String get deletePanelAllGuidesTitle;
+
+  /// Heading above the general steps when no sender is chosen.
+  ///
+  /// In en, this message translates to:
+  /// **'Platform not listed?'**
+  String get deletePanelNotListed;
+
+  /// Back to the guide list.
+  ///
+  /// In en, this message translates to:
+  /// **'All guides'**
+  String get deletePanelBackToList;
+
+  /// Heading for a guide note.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get deletePanelNote;
+
+  /// Subject of the data-erasure request.
+  ///
+  /// In en, this message translates to:
+  /// **'Request to delete my personal data'**
+  String get erasureTemplateSubject;
+
+  /// Body of the data-erasure request; the person fills in the bracketed parts.
+  ///
+  /// In en, this message translates to:
+  /// **'Hello {company} team,\n\nI am asking you to close my account and erase all personal data you hold about me, under Article 17 of the EU General Data Protection Regulation (GDPR) and, where it applies, Section 12 of India\'s Digital Personal Data Protection Act, 2023.\n\nThe email address registered with my account is: [your email address]\n\nPlease confirm in writing once my account and personal data have been deleted. If you need anything to verify my identity, please tell me what you need. Under the GDPR, please respond within one month.\n\nThank you,\n[your name]'**
+  String erasureTemplateBody(String company);
 }
 
 class _AppLocalizationsDelegate

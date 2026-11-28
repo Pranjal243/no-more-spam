@@ -30,3 +30,5 @@ flutter:
   generate: true
   assets:
     - assets/guides/provider_guides.json
+    - assets/guides/deletion-guides.json
+    - assets/psl/public_suffix_list.dat

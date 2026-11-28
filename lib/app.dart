@@ -7,6 +7,7 @@ import 'core/models/unsubscribe_record.dart';
 import 'core/theme/app_theme.dart';
 import 'data/local_sync_state_store.dart';
 import 'data/sync_state_repository.dart';
+import 'deletion/deletion_guide_repository.dart';
 import 'l10n/app_localizations.dart';
 import 'onboarding/guide_repository.dart';
 import 'onboarding/link_opener.dart';
@@ -37,6 +38,7 @@ class InboxResetApp extends StatelessWidget {
   InboxResetApp({
     ProviderRegistry? providerRegistry,
     this.guideRepository,
+    this.deletionGuideRepository,
     this.progressStore,
     this.linkOpener,
     this.connectionTester,
@@ -60,6 +62,9 @@ class InboxResetApp extends StatelessWidget {
 
   /// Optional guide repository override for onboarding guides.
   final GuideRepository? guideRepository;
+
+  /// Source of account-deletion guides (defaults to the bundled guides).
+  final DeletionGuideRepository? deletionGuideRepository;
 
   /// Optional wizard progress store override.
   final WizardProgressStore? progressStore;
@@ -122,6 +127,7 @@ class InboxResetApp extends StatelessWidget {
       supportedLocales: AppLocalizations.supportedLocales,
       home: AppShell(
         guideRepository: guideRepository,
+        deletionGuideRepository: deletionGuideRepository,
         progressStore: progressStore,
         linkOpener: linkOpener,
         connectionTester: connectionTester,
