@@ -1,4 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- IMAP (TLS) and HTTPS one-click unsubscribe. Flutter adds this only
+         to debug/profile builds, so release builds need it here. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <queries>
         <intent>
             <action android:name="android.intent.action.VIEW" />

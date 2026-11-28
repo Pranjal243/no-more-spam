@@ -2,10 +2,10 @@ import 'package:flutter/foundation.dart';
 
 import 'message_header.dart';
 
-/// Read-only email header and optional on-demand plain-text body model.
+/// Read-only email header model (headers only; the app never reads bodies).
 ///
-/// Kept in memory only during sync/unsubscribe fallback; subjects and bodies
-/// must never be persisted to disk or sent off-device.
+/// Kept in memory only during sync and unsubscribe; subjects must never be
+/// persisted to disk or sent off-device.
 @immutable
 final class EmailMessage {
   /// Creates an immutable [EmailMessage].
@@ -16,7 +16,6 @@ final class EmailMessage {
     required this.date,
     Map<String, String> headers = const <String, String>{},
     this.fromDisplayName,
-    this.plainTextBody,
   }) : headers = Map<String, String>.unmodifiable(headers);
 
   /// IMAP unique identifier within the examined mailbox.
@@ -36,9 +35,6 @@ final class EmailMessage {
 
   /// Unmodifiable map of lowercased header names to unfolded decoded values.
   final Map<String, String> headers;
-
-  /// Plain-text body fetched only on explicit user request (`null` by default).
-  final String? plainTextBody;
 
   /// Converts this [EmailMessage] to a provider-agnostic [MessageHeader].
   MessageHeader toMessageHeader({String folder = 'INBOX'}) {
@@ -64,7 +60,6 @@ final class EmailMessage {
     String? subject,
     DateTime? date,
     Map<String, String>? headers,
-    String? plainTextBody,
   }) {
     return EmailMessage(
       uid: uid ?? this.uid,
@@ -73,7 +68,6 @@ final class EmailMessage {
       subject: subject ?? this.subject,
       date: date ?? this.date,
       headers: headers ?? this.headers,
-      plainTextBody: plainTextBody ?? this.plainTextBody,
     );
   }
 
@@ -88,8 +82,7 @@ final class EmailMessage {
         other.fromDisplayName == fromDisplayName &&
         other.subject == subject &&
         other.date == date &&
-        mapEquals(other.headers, headers) &&
-        other.plainTextBody == plainTextBody;
+        mapEquals(other.headers, headers);
   }
 
   @override
@@ -102,13 +95,11 @@ final class EmailMessage {
         Object.hashAllUnordered(
           headers.entries.map((entry) => Object.hash(entry.key, entry.value)),
         ),
-        plainTextBody,
       );
 
-  /// Redacts sender, subject, and body content to avoid leaking PII in logs.
+  /// Redacts sender and subject to avoid leaking PII in logs.
   @override
   String toString() {
-    return 'EmailMessage(uid: $uid, date: ${date.toIso8601String()}, '
-        'hasBody: ${plainTextBody != null})';
+    return 'EmailMessage(uid: $uid, date: ${date.toIso8601String()})';
   }
 }
